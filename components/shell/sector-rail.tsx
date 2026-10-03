@@ -12,7 +12,7 @@ export function SectorRail({ sectors }: { sectors: NavSector[] }) {
   return (
     <nav
       aria-label="Sectors"
-      className="flex h-full min-h-0 flex-1 gap-1 overflow-x-auto bg-sidebar px-2 py-2 md:flex-col md:overflow-y-auto md:px-0 md:py-3"
+      className="flex h-full min-h-0 flex-1 gap-1 overflow-x-auto scrollbar-none bg-sidebar px-2 py-2 md:flex-col md:overflow-y-auto md:px-0 md:py-3"
     >
       {sectors.map((sector) => {
         const href =

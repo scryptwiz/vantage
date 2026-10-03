@@ -30,7 +30,7 @@ export function EventTable({
   const [expanded, setExpanded] = useState<string | null>(null);
 
   return (
-    <div className="w-full overflow-x-auto">
+    <div className="w-full overflow-x-auto scrollbar-none">
       <table className="w-full min-w-[880px] table-fixed border-collapse text-left text-sm">
         <colgroup>
           <col className="w-[34%]" />

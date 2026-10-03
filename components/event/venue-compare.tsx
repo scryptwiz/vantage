@@ -14,7 +14,7 @@ export function VenueCompare({ venues }: { venues: VenueQuote[] }) {
           Yes probability · fees net of display
         </p>
       </div>
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto scrollbar-none">
         <table className="w-full min-w-[640px] border-collapse text-sm">
           <thead>
             <tr className="border-y border-border bg-muted/40 text-[11px] uppercase tracking-wide text-muted-foreground">

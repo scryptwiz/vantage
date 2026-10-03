@@ -24,7 +24,7 @@ export function LandingHero({
   promise: string;
 }) {
   return (
-    <section className="relative grid h-dvh grid-rows-[auto_minmax(0,1fr)] overflow-x-hidden">
+    <section className="relative grid min-h-dvh grid-rows-[auto_minmax(0,1fr)] overflow-x-hidden md:h-dvh">
       <div
         className="pointer-events-none absolute inset-0"
         style={{
