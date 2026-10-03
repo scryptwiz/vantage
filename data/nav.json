@@ -1,0 +1,11 @@
+{
+  "sectors": [
+    { "id": "all", "label": "All" },
+    { "id": "politics", "label": "Politics" },
+    { "id": "macro", "label": "Macro" },
+    { "id": "crypto", "label": "Crypto" },
+    { "id": "geopolitics", "label": "Geopolitics" },
+    { "id": "tech", "label": "Tech" },
+    { "id": "climate", "label": "Climate" }
+  ]
+}

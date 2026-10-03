@@ -1,0 +1,82 @@
+{
+  "fed-cut-june": {
+    "match": "related",
+    "matchNote": "All three resolve on a June FOMC cut, but fee schedules and liquidity differ. Treat as related — compare net of costs.",
+    "verdict": "research",
+    "hook": "Cooler CPI lifted cut odds. The gap isn't fully explained by fees.",
+    "afterCosts": "Kalshi taker fee compresses ~2–3 pts of naive edge. Residual ~6 pts still invites research.",
+    "leadingVenue": "polymarket",
+    "actionLabel": "Trade on Polymarket",
+    "actionHref": "https://polymarket.com"
+  },
+  "iran-deal-2026": {
+    "match": "related",
+    "matchNote": "Polymarket can resolve on major-wire framework headlines; Kalshi requires an official MFA/State statement.",
+    "verdict": "false_signal",
+    "hook": "Announcement-only vs official-statement rules — don't arb the headline.",
+    "afterCosts": "Most of the 6-pt gap is wording, not mispricing.",
+    "leadingVenue": "polymarket",
+    "actionLabel": "Review on Polymarket",
+    "actionHref": "https://polymarket.com"
+  },
+  "btc-100k-q2": {
+    "match": "related",
+    "matchNote": "Threshold is shared; index source differs (Coinbase last vs CF BRTI vs Binance mark).",
+    "verdict": "research",
+    "hook": "Same $100k line — three different clocks.",
+    "afterCosts": "Tight spreads; prefer deepest book once index risk is sized.",
+    "leadingVenue": "polymarket",
+    "actionLabel": "Trade on Polymarket",
+    "actionHref": "https://polymarket.com"
+  },
+  "uk-snap-election": {
+    "match": "uncertain",
+    "matchNote": "Dissolution/proclamation vs confirmed election date in 2026. Not safe to treat as equivalent.",
+    "verdict": "false_signal",
+    "hook": "Largest politics gap this week — and the most dangerous to arb blindly.",
+    "afterCosts": "Do not size as equivalent contracts until wording converges.",
+    "leadingVenue": "polymarket",
+    "actionLabel": "Compare rules first",
+    "actionHref": "/events/uk-snap-election"
+  },
+  "openai-ipo-2026": {
+    "match": "equivalent",
+    "matchNote": "Both require a public S-1 in 2026. Tight alignment.",
+    "verdict": "quiet",
+    "hook": "Quiet tape — no filing signal yet.",
+    "afterCosts": "Gap inside noise after fees.",
+    "leadingVenue": "polymarket",
+    "actionLabel": "Watch on Polymarket",
+    "actionHref": "https://polymarket.com"
+  },
+  "eu-ai-act-fine": {
+    "match": "related",
+    "matchNote": "Polymarket includes member-state AI Act fines; Kalshi keys Commission-published decisions.",
+    "verdict": "research",
+    "hook": "Who can issue the fine changes the odds.",
+    "afterCosts": "Rule breadth explains most of the 7-pt spread.",
+    "leadingVenue": "polymarket",
+    "actionLabel": "Review on Polymarket",
+    "actionHref": "https://polymarket.com"
+  },
+  "atlantic-hurricane-cat5": {
+    "match": "equivalent",
+    "matchNote": "Both lean on NHC Category 5 at US landfall.",
+    "verdict": "quiet",
+    "hook": "Venues aligned — little to see here.",
+    "afterCosts": "Residual is liquidity, not rules.",
+    "leadingVenue": "kalshi",
+    "actionLabel": "Trade on Kalshi",
+    "actionHref": "https://kalshi.com"
+  },
+  "midterms-house": {
+    "match": "related",
+    "matchNote": "AP Decision Desk call vs majority when the next Congress convenes.",
+    "verdict": "research",
+    "hook": "Night-of projection ≠ seated majority.",
+    "afterCosts": "8 pts is a classification problem before it's an arb.",
+    "leadingVenue": "polymarket",
+    "actionLabel": "Compare on Polymarket",
+    "actionHref": "https://polymarket.com"
+  }
+}

@@ -1,0 +1,141 @@
+[
+  {
+    "eventId": "fed-cut-june",
+    "headline": "June cut odds lifted after softer CPI core",
+    "movedPoints": 3.2,
+    "direction": "up",
+    "paragraphs": [
+      "Consensus yes-probability rose after core CPI printed cooler than the Bloomberg survey median. Kalshi remains the most liquid venue but prices a lower cut chance than Polymarket.",
+      "The 9-point Polymarket–Kalshi gap is only partly explained by fees: Kalshi’s taker fee compresses effective edge, yet residual divergence still sits above recent noise bands.",
+      "Watch the next FOMC minutes language on “gradual” vs “data-dependent” — prior gaps narrowed within two sessions of minutes release."
+    ],
+    "citations": [
+      {
+        "source": "BLS CPI release",
+        "url": "https://www.bls.gov/cpi/",
+        "publishedAt": "2026-10-02T12:30:00Z"
+      },
+      {
+        "source": "Fed calendar — June FOMC",
+        "url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+        "publishedAt": "2026-01-15T00:00:00Z"
+      }
+    ]
+  },
+  {
+    "eventId": "iran-deal-2026",
+    "headline": "Framework odds eased on stalled Vienna logistics",
+    "movedPoints": 1.8,
+    "direction": "down",
+    "paragraphs": [
+      "Implied probability slipped after reporting that technical talks postponed without a new date. Polymarket still runs hotter than Kalshi on announcement-only criteria.",
+      "Rule note: Polymarket can resolve on major-wire framework headlines; Kalshi requires an official MFA/State statement — that alone can justify several points of gap."
+    ],
+    "citations": [
+      {
+        "source": "Reuters diplomacy desk",
+        "url": "https://www.reuters.com/",
+        "publishedAt": "2026-10-02T09:15:00Z"
+      }
+    ]
+  },
+  {
+    "eventId": "btc-100k-q2",
+    "headline": "Spot rebound lifted Q2 threshold contracts",
+    "movedPoints": 2.1,
+    "direction": "up",
+    "paragraphs": [
+      "BTC spot recovered through weekend liquidity, lifting June 30 threshold markets. Venue gaps track index choice (Coinbase last vs CF BRTI vs Binance mark).",
+      "Liquidity is deepest on Polymarket; Kalshi’s tighter spread makes it the cleaner hedge once fees are netted."
+    ],
+    "citations": [
+      {
+        "source": "CF Benchmarks",
+        "url": "https://www.cfbenchmarks.com/",
+        "publishedAt": "2026-10-02T23:00:00Z"
+      }
+    ]
+  },
+  {
+    "eventId": "uk-snap-election",
+    "headline": "Largest politics gap: announcement vs dissolution wording",
+    "movedPoints": 4.5,
+    "direction": "up",
+    "paragraphs": [
+      "Polymarket jumped on lobby briefings about an autumn vote. Kalshi barely moved — its rule keys off a confirmed election date in 2026 via BBC/Reuters.",
+      "Treat the 11-point spread as a rule differential until dissolution language appears, not as a pure mispricing."
+    ],
+    "citations": [
+      {
+        "source": "BBC Politics",
+        "url": "https://www.bbc.com/news/politics",
+        "publishedAt": "2026-10-02T17:40:00Z"
+      }
+    ]
+  },
+  {
+    "eventId": "openai-ipo-2026",
+    "headline": "Quiet tape — no new SEC filing signal",
+    "movedPoints": 0.6,
+    "direction": "down",
+    "paragraphs": [
+      "Slight drift lower with no S-1 sightings. Opinion and Polymarket remain within a narrow band; both require a public filing."
+    ],
+    "citations": [
+      {
+        "source": "SEC EDGAR",
+        "url": "https://www.sec.gov/edgar",
+        "publishedAt": "2026-10-01T00:00:00Z"
+      }
+    ]
+  },
+  {
+    "eventId": "eu-ai-act-fine",
+    "headline": "Enforcement calendar talk supported odds",
+    "movedPoints": 1.4,
+    "direction": "up",
+    "paragraphs": [
+      "Commission staffing notes on AI Act supervision lifted odds modestly. Kalshi’s stricter “Commission-published” clause keeps it below Polymarket."
+    ],
+    "citations": [
+      {
+        "source": "European Commission press corner",
+        "url": "https://ec.europa.eu/commission/presscorner",
+        "publishedAt": "2026-09-28T10:00:00Z"
+      }
+    ]
+  },
+  {
+    "eventId": "atlantic-hurricane-cat5",
+    "headline": "Seasonal baseline; venues aligned",
+    "movedPoints": 0.3,
+    "direction": "up",
+    "paragraphs": [
+      "Low divergence. Both venues lean on NHC classification; residual gap is mostly liquidity, not rules."
+    ],
+    "citations": [
+      {
+        "source": "NHC",
+        "url": "https://www.nhc.noaa.gov/",
+        "publishedAt": "2026-10-01T00:00:00Z"
+      }
+    ]
+  },
+  {
+    "eventId": "midterms-house",
+    "headline": "Polling aggregate nudge; Kalshi still cheaper",
+    "movedPoints": 1.1,
+    "direction": "up",
+    "paragraphs": [
+      "House majority yes ticked up with national generic ballot movement. Kalshi’s “seated majority at convening” wording is stricter than election-night AP calls on Polymarket/Opinion.",
+      "Eight-point gap is a candidate for rule-aware comparison rather than naive arb."
+    ],
+    "citations": [
+      {
+        "source": "AP Decision Desk methodology",
+        "url": "https://www.ap.org/",
+        "publishedAt": "2026-09-20T00:00:00Z"
+      }
+    ]
+  }
+]

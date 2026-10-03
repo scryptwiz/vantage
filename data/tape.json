@@ -1,0 +1,44 @@
+[
+  {
+    "id": "t1",
+    "eventId": "fed-cut-june",
+    "label": "Fed cut Jun",
+    "change": 3.2,
+    "venue": "kalshi"
+  },
+  {
+    "id": "t2",
+    "eventId": "iran-deal-2026",
+    "label": "Iran deal",
+    "change": -1.8,
+    "venue": "polymarket"
+  },
+  {
+    "id": "t3",
+    "eventId": "btc-100k-q2",
+    "label": "BTC 100k",
+    "change": 2.1,
+    "venue": "opinion"
+  },
+  {
+    "id": "t4",
+    "eventId": "uk-snap-election",
+    "label": "UK snap",
+    "change": 4.5,
+    "venue": "polymarket"
+  },
+  {
+    "id": "t5",
+    "eventId": "openai-ipo-2026",
+    "label": "OpenAI IPO",
+    "change": -0.6,
+    "venue": "kalshi"
+  },
+  {
+    "id": "t6",
+    "eventId": "eu-ai-act-fine",
+    "label": "EU AI fine",
+    "change": 1.4,
+    "venue": "opinion"
+  }
+]

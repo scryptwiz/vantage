@@ -1,0 +1,342 @@
+[
+  {
+    "id": "fed-cut-june",
+    "title": "Will the Fed cut rates at the June 2026 FOMC meeting?",
+    "summary": "Binary on a rate cut (any size) at the June FOMC. Cross-venue gap widened after CPI print.",
+    "sector": "macro",
+    "entities": ["Federal Reserve", "Jerome Powell", "FOMC", "CPI"],
+    "consensus": 0.64,
+    "divergence": 0.09,
+    "volume24h": 4200000,
+    "updatedAt": "2026-10-02T22:14:00Z",
+    "resolutionDate": "2026-06-18",
+    "venues": [
+      {
+        "venue": "polymarket",
+        "label": "Polymarket",
+        "yesPrice": 0.71,
+        "noPrice": 0.29,
+        "volume24h": 2100000,
+        "liquidity": 890000,
+        "spread": 0.02,
+        "takerFee": 0,
+        "contractId": "pm-fed-cut-jun-26",
+        "resolutionConditions": "Resolves YES if the Federal Reserve announces a decrease in the target federal funds rate at the June 2026 FOMC meeting. Cuts of any size count. Holds or hikes resolve NO."
+      },
+      {
+        "venue": "kalshi",
+        "label": "Kalshi",
+        "yesPrice": 0.62,
+        "noPrice": 0.38,
+        "volume24h": 1600000,
+        "liquidity": 1200000,
+        "spread": 0.01,
+        "takerFee": 0.07,
+        "contractId": "KXRATECUT-26JUN",
+        "resolutionConditions": "Resolves to Yes if the FOMC lowers the upper bound of the federal funds target range at its June 2026 meeting, per the official FOMC statement. Source: Federal Reserve."
+      },
+      {
+        "venue": "opinion",
+        "label": "Opinion",
+        "yesPrice": 0.66,
+        "noPrice": 0.34,
+        "volume24h": 500000,
+        "liquidity": 180000,
+        "spread": 0.03,
+        "takerFee": 0.02,
+        "contractId": "op-fed-june-cut",
+        "resolutionConditions": "YES if Fed funds target midpoint declines after the June 2026 meeting vs the prior meeting. Official FOMC materials are authoritative."
+      }
+    ]
+  },
+  {
+    "id": "iran-deal-2026",
+    "title": "Iran nuclear deal framework announced before July 1, 2026?",
+    "summary": "Diplomatic framework announcement by major outlets; not full ratification.",
+    "sector": "geopolitics",
+    "entities": ["Iran", "IAEA", "State Department"],
+    "consensus": 0.28,
+    "divergence": 0.06,
+    "volume24h": 980000,
+    "updatedAt": "2026-10-02T21:02:00Z",
+    "resolutionDate": "2026-07-01",
+    "venues": [
+      {
+        "venue": "polymarket",
+        "label": "Polymarket",
+        "yesPrice": 0.31,
+        "noPrice": 0.69,
+        "volume24h": 620000,
+        "liquidity": 410000,
+        "spread": 0.02,
+        "takerFee": 0,
+        "contractId": "pm-iran-deal-jul",
+        "resolutionConditions": "YES if Reuters, AP, or Bloomberg report a new Iran nuclear framework agreement announced by the US or Iran before July 1, 2026 23:59 UTC."
+      },
+      {
+        "venue": "kalshi",
+        "label": "Kalshi",
+        "yesPrice": 0.25,
+        "noPrice": 0.75,
+        "volume24h": 360000,
+        "liquidity": 520000,
+        "spread": 0.01,
+        "takerFee": 0.07,
+        "contractId": "KXIRANDEAL-26",
+        "resolutionConditions": "Yes if the US State Department or Iranian MFA issues a joint or parallel statement announcing a nuclear framework before July 1, 2026. Media-only rumors do not count."
+      }
+    ]
+  },
+  {
+    "id": "btc-100k-q2",
+    "title": "Bitcoin at or above $100,000 on June 30, 2026?",
+    "summary": "Spot BTCUSD close on major index references; venue rules differ on exchange.",
+    "sector": "crypto",
+    "entities": ["Bitcoin", "BTC"],
+    "consensus": 0.47,
+    "divergence": 0.05,
+    "volume24h": 3100000,
+    "updatedAt": "2026-10-02T23:40:00Z",
+    "resolutionDate": "2026-06-30",
+    "venues": [
+      {
+        "venue": "polymarket",
+        "label": "Polymarket",
+        "yesPrice": 0.49,
+        "noPrice": 0.51,
+        "volume24h": 1800000,
+        "liquidity": 950000,
+        "spread": 0.01,
+        "takerFee": 0,
+        "contractId": "pm-btc-100k-q2",
+        "resolutionConditions": "YES if BTCUSD (Coinbase) last trade at or above 100000 USD at 23:59:59 UTC on June 30, 2026."
+      },
+      {
+        "venue": "kalshi",
+        "label": "Kalshi",
+        "yesPrice": 0.44,
+        "noPrice": 0.56,
+        "volume24h": 900000,
+        "liquidity": 700000,
+        "spread": 0.01,
+        "takerFee": 0.07,
+        "contractId": "KXBTC100-26JUN",
+        "resolutionConditions": "Yes if CF Bitcoin Real-Time Index is at or above 100000 at the resolution timestamp on June 30, 2026."
+      },
+      {
+        "venue": "opinion",
+        "label": "Opinion",
+        "yesPrice": 0.48,
+        "noPrice": 0.52,
+        "volume24h": 400000,
+        "liquidity": 120000,
+        "spread": 0.02,
+        "takerFee": 0.02,
+        "contractId": "op-btc-100k",
+        "resolutionConditions": "YES if Binance BTCUSDT mark price ≥ 100000 at end of June 30, 2026 UTC."
+      }
+    ]
+  },
+  {
+    "id": "uk-snap-election",
+    "title": "UK general election called before December 31, 2026?",
+    "summary": "Parliament dissolution or formal election announcement by PM.",
+    "sector": "politics",
+    "entities": ["United Kingdom", "Downing Street", "Parliament"],
+    "consensus": 0.22,
+    "divergence": 0.11,
+    "volume24h": 740000,
+    "updatedAt": "2026-10-02T19:28:00Z",
+    "resolutionDate": "2026-12-31",
+    "venues": [
+      {
+        "venue": "polymarket",
+        "label": "Polymarket",
+        "yesPrice": 0.28,
+        "noPrice": 0.72,
+        "volume24h": 410000,
+        "liquidity": 260000,
+        "spread": 0.03,
+        "takerFee": 0,
+        "contractId": "pm-uk-snap-26",
+        "resolutionConditions": "YES if a UK general election is formally called (dissolution or Royal Proclamation) with polling day before Dec 31, 2026."
+      },
+      {
+        "venue": "kalshi",
+        "label": "Kalshi",
+        "yesPrice": 0.17,
+        "noPrice": 0.83,
+        "volume24h": 330000,
+        "liquidity": 480000,
+        "spread": 0.01,
+        "takerFee": 0.07,
+        "contractId": "KXUKELECT-26",
+        "resolutionConditions": "Yes if the UK Prime Minister announces a general election date occurring in 2026, confirmed by BBC or Reuters."
+      }
+    ]
+  },
+  {
+    "id": "openai-ipo-2026",
+    "title": "OpenAI files for IPO (S-1) in 2026?",
+    "summary": "Public S-1 filing with the SEC counts; confidential draft alone does not.",
+    "sector": "tech",
+    "entities": ["OpenAI", "SEC", "Sam Altman"],
+    "consensus": 0.35,
+    "divergence": 0.04,
+    "volume24h": 1120000,
+    "updatedAt": "2026-10-02T18:05:00Z",
+    "resolutionDate": "2026-12-31",
+    "venues": [
+      {
+        "venue": "polymarket",
+        "label": "Polymarket",
+        "yesPrice": 0.37,
+        "noPrice": 0.63,
+        "volume24h": 700000,
+        "liquidity": 390000,
+        "spread": 0.02,
+        "takerFee": 0,
+        "contractId": "pm-oai-ipo-26",
+        "resolutionConditions": "YES if OpenAI or a successor parent files a public Form S-1 with the SEC in calendar year 2026."
+      },
+      {
+        "venue": "opinion",
+        "label": "Opinion",
+        "yesPrice": 0.33,
+        "noPrice": 0.67,
+        "volume24h": 420000,
+        "liquidity": 150000,
+        "spread": 0.03,
+        "takerFee": 0.02,
+        "contractId": "op-oai-s1",
+        "resolutionConditions": "YES on public S-1 for OpenAI equity listing dated 2026. Direct listings without S-1 do not count."
+      }
+    ]
+  },
+  {
+    "id": "eu-ai-act-fine",
+    "title": "EU issues first AI Act fine above €10M before 2027?",
+    "summary": "Commission or national DSA/AI Act enforcement action with published fine.",
+    "sector": "tech",
+    "entities": ["European Commission", "AI Act", "DSA"],
+    "consensus": 0.41,
+    "divergence": 0.07,
+    "volume24h": 560000,
+    "updatedAt": "2026-10-02T16:44:00Z",
+    "resolutionDate": "2026-12-31",
+    "venues": [
+      {
+        "venue": "polymarket",
+        "label": "Polymarket",
+        "yesPrice": 0.44,
+        "noPrice": 0.56,
+        "volume24h": 300000,
+        "liquidity": 210000,
+        "spread": 0.02,
+        "takerFee": 0,
+        "contractId": "pm-eu-ai-fine",
+        "resolutionConditions": "YES if an EU institution or member-state authority announces an AI Act-related fine exceeding €10,000,000 before Jan 1, 2027."
+      },
+      {
+        "venue": "kalshi",
+        "label": "Kalshi",
+        "yesPrice": 0.37,
+        "noPrice": 0.63,
+        "volume24h": 260000,
+        "liquidity": 340000,
+        "spread": 0.01,
+        "takerFee": 0.07,
+        "contractId": "KXEUAIFINE-26",
+        "resolutionConditions": "Yes if the European Commission publishes a fine under the AI Act greater than €10M with a decision date in 2026."
+      }
+    ]
+  },
+  {
+    "id": "atlantic-hurricane-cat5",
+    "title": "Category 5 Atlantic hurricane landfall (US) in 2026?",
+    "summary": "NHC final classification at landfall on US coastline.",
+    "sector": "climate",
+    "entities": ["NHC", "Atlantic", "Hurricane"],
+    "consensus": 0.19,
+    "divergence": 0.03,
+    "volume24h": 430000,
+    "updatedAt": "2026-10-02T14:12:00Z",
+    "resolutionDate": "2026-11-30",
+    "venues": [
+      {
+        "venue": "polymarket",
+        "label": "Polymarket",
+        "yesPrice": 0.2,
+        "noPrice": 0.8,
+        "volume24h": 250000,
+        "liquidity": 180000,
+        "spread": 0.02,
+        "takerFee": 0,
+        "contractId": "pm-cat5-us-26",
+        "resolutionConditions": "YES if NHC classifies a hurricane as Category 5 at the time of US landfall in 2026."
+      },
+      {
+        "venue": "kalshi",
+        "label": "Kalshi",
+        "yesPrice": 0.17,
+        "noPrice": 0.83,
+        "volume24h": 180000,
+        "liquidity": 290000,
+        "spread": 0.01,
+        "takerFee": 0.07,
+        "contractId": "KXCAT5-26",
+        "resolutionConditions": "Yes if a tropical cyclone makes landfall on the US Atlantic or Gulf coast at Category 5 intensity per NHC Tropical Cyclone Report."
+      }
+    ]
+  },
+  {
+    "id": "midterms-house",
+    "title": "Republicans win US House majority in 2026 midterms?",
+    "summary": "Majority of House seats called for Republicans by major networks.",
+    "sector": "politics",
+    "entities": ["US House", "Midterms", "RNC", "DNC"],
+    "consensus": 0.53,
+    "divergence": 0.08,
+    "volume24h": 5200000,
+    "updatedAt": "2026-10-02T23:55:00Z",
+    "resolutionDate": "2026-11-04",
+    "venues": [
+      {
+        "venue": "polymarket",
+        "label": "Polymarket",
+        "yesPrice": 0.57,
+        "noPrice": 0.43,
+        "volume24h": 2800000,
+        "liquidity": 1500000,
+        "spread": 0.01,
+        "takerFee": 0,
+        "contractId": "pm-house-gop-26",
+        "resolutionConditions": "YES if Republicans are projected to control 218+ House seats by AP Decision Desk after the 2026 general election."
+      },
+      {
+        "venue": "kalshi",
+        "label": "Kalshi",
+        "yesPrice": 0.49,
+        "noPrice": 0.51,
+        "volume24h": 1900000,
+        "liquidity": 2100000,
+        "spread": 0.01,
+        "takerFee": 0.07,
+        "contractId": "KXHOUSE-26",
+        "resolutionConditions": "Yes if the Republican Party holds a majority of seats in the US House when the 120th Congress convenes."
+      },
+      {
+        "venue": "opinion",
+        "label": "Opinion",
+        "yesPrice": 0.54,
+        "noPrice": 0.46,
+        "volume24h": 500000,
+        "liquidity": 220000,
+        "spread": 0.02,
+        "takerFee": 0.02,
+        "contractId": "op-house-gop",
+        "resolutionConditions": "YES on AP call for Republican House majority after Nov 2026 election night."
+      }
+    ]
+  }
+]
