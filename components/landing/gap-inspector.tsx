@@ -38,9 +38,9 @@ export function GapInspector({ gaps }: { gaps: LandingGap[] }) {
                 <button
                   type="button"
                   onClick={() => setOpenId(open ? null : gap.id)}
-                  className="flex w-full items-start justify-between gap-4 py-5 text-left transition-colors hover:bg-muted/40"
+                  className="flex w-full items-start justify-between gap-4 py-5 pl-2 pr-6 text-left transition-colors hover:bg-muted/40 md:pr-8"
                 >
-                  <div>
+                  <div className="min-w-0">
                     <p className="font-mono text-[11px] text-muted-foreground">
                       0{index + 1} · {gap.spread}
                     </p>
@@ -53,7 +53,7 @@ export function GapInspector({ gaps }: { gaps: LandingGap[] }) {
                   </div>
                   <motion.span
                     animate={{ rotate: open ? 45 : 0 }}
-                    className="mt-1 font-mono text-xl text-signal"
+                    className="mt-1 shrink-0 font-mono text-xl text-signal"
                     aria-hidden
                   >
                     +
@@ -68,7 +68,7 @@ export function GapInspector({ gaps }: { gaps: LandingGap[] }) {
                       transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
                       className="overflow-hidden"
                     >
-                      <div className="border-t border-border/70 bg-accent/40 px-0 pb-5 pt-4">
+                      <div className="border-t border-border/70 bg-accent/40 pb-5 pl-2 pr-6 pt-4 md:pr-8">
                         <p className="font-mono text-[11px] uppercase tracking-wide text-signal">
                           {verdictLabel[gap.verdict]}
                         </p>

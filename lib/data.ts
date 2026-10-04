@@ -53,6 +53,43 @@ export function getIntelligence(
   return intelligence[eventId];
 }
 
+export type IntelCase = {
+  event: MarketEvent;
+  intel: EventIntelligence;
+  briefing?: EventBriefing;
+};
+
+export function getIntelCases(
+  view: "all" | "edges" | "traps" | "related" = "all"
+): IntelCase[] {
+  const cases: IntelCase[] = [];
+  for (const event of events) {
+    const intel = intelligence[event.id];
+    if (!intel) continue;
+    cases.push({
+      event,
+      intel,
+      briefing: briefings.find((b) => b.eventId === event.id),
+    });
+  }
+  cases.sort((a, b) => b.event.divergence - a.event.divergence);
+
+  if (view === "edges") {
+    return cases.filter(
+      (c) => c.intel.verdict === "research" || c.intel.verdict === "actionable"
+    );
+  }
+  if (view === "traps") {
+    return cases.filter((c) => c.intel.verdict === "false_signal");
+  }
+  if (view === "related") {
+    return cases.filter(
+      (c) => c.intel.verdict === "related" || c.intel.match === "related"
+    );
+  }
+  return cases;
+}
+
 export function formatPct(value: number): string {
   return `${Math.round(value * 100)}%`;
 }

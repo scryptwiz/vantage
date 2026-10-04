@@ -28,8 +28,8 @@ export default function LandingPage() {
               Ready to see what moved?
             </h2>
             <p className="mt-2 max-w-md text-sm text-muted-foreground">
-              Open the radar. Events ranked by divergence — with match class and
-              rule risk attached.
+              Open intelligence. Cases ranked by divergence — with match class
+              and rule risk attached.
             </p>
           </div>
           <Link

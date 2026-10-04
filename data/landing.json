@@ -2,7 +2,7 @@
   "brand": "Vantage",
   "headline": "Reveal what you'd otherwise miss.",
   "support": "The same real-world event shows up on several venues different wording, deadlines, fees, and liquidity. A price gap can be an edge… or a false signal.",
-  "primaryCta": { "label": "Open event radar", "href": "/discover" },
+  "primaryCta": { "label": "See intelligence", "href": "/intelligence" },
   "secondaryCta": { "label": "Inspect a live gap", "href": "/events/uk-snap-election" },
   "promise": "Intelligence first. Understand every venue, then decide where to act.",
   "gaps": [
@@ -35,7 +35,7 @@
     }
   ],
   "loop": [
-    "Radar finds the move",
+    "Intelligence flags the move",
     "Match classifies the contracts",
     "Rules expose false gaps",
     "Evidence explains why",

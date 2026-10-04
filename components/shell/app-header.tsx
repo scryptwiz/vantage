@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Input } from "@/components/ui/input";
 import { TapeStrip } from "@/components/shell/tape-strip";
+import { TerminalNav } from "@/components/shell/terminal-nav";
 import type { TapeItem } from "@/types/market";
 
 export function AppHeader({ tape }: { tape: TapeItem[] }) {
@@ -8,11 +9,13 @@ export function AppHeader({ tape }: { tape: TapeItem[] }) {
     <header className="sticky top-0 z-20 border-b border-border bg-background/95 backdrop-blur-sm">
       <div className="flex h-12 items-center gap-3 px-3 md:px-4">
         <Link
-          href="/discover"
+          href="/intelligence"
           className="shrink-0 text-lg font-semibold tracking-tight text-foreground"
         >
           Vantage
         </Link>
+
+        <TerminalNav />
 
         <TapeStrip items={tape} />
 

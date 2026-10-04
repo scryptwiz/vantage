@@ -6,10 +6,10 @@ export function EventHeader({ event }: { event: MarketEvent }) {
   return (
     <header className="border-b border-border px-4 py-5 md:px-6">
       <Link
-        href="/discover"
+        href="/intelligence"
         className="text-xs text-muted-foreground transition-colors hover:text-foreground"
       >
-        ← Event radar
+        ← Intelligence
       </Link>
       <h1 className="mt-3 max-w-3xl text-2xl font-semibold tracking-tight text-foreground md:text-[1.75rem] md:leading-snug">
         {event.title}

@@ -36,10 +36,9 @@ export default async function DiscoveryPage({
     <div className="flex flex-col">
       <div className="flex flex-col gap-3 border-b border-border px-4 py-4 md:flex-row md:items-end md:justify-between md:px-6">
         <div>
-          <h1 className="text-lg font-semibold tracking-tight">Event radar</h1>
+          <h1 className="text-lg font-semibold tracking-tight">All events</h1>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            Important moves, divergence, and rule risk — click a row to peek
-            before you dive in.
+            Dense browse across venues — open a row for the intelligence case.
           </p>
         </div>
         <div className="flex flex-col items-start gap-2 md:items-end">
