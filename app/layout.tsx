@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import "./globals.css";
 
 const plexSans = IBM_Plex_Sans({
@@ -20,7 +21,7 @@ export const metadata: Metadata = {
     template: "%s · Vantage",
   },
   description:
-    "Cross-venue prediction market intelligence terminal — one event, every venue, cited moves.",
+    "Prediction markets with trade intelligence.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -31,6 +32,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full bg-background font-sans text-foreground">
         {children}
+        <SpeedInsights />
       </body>
     </html>
   );

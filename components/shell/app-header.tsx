@@ -22,16 +22,14 @@ export function AppHeader({ tape }: { tape: TapeItem[] }) {
         <div className="ml-auto flex items-center gap-3">
           <Input
             type="search"
-            placeholder="Search events"
-            aria-label="Search events"
+            placeholder="Search markets"
+            aria-label="Search markets"
             className="h-8 w-36 border-border bg-transparent text-xs md:w-52"
             readOnly
           />
           <div className="hidden items-center gap-2 font-mono text-[11px] text-muted-foreground sm:flex">
-            <span className="size-1.5 rounded-full bg-signal" aria-hidden />
+            <span className="size-1.5 rounded-full bg-up" aria-hidden />
             <span>LIVE</span>
-            <span className="text-border">|</span>
-            <span>MOCK</span>
           </div>
         </div>
       </div>

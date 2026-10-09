@@ -72,10 +72,10 @@ export function HeroTerminal() {
         <div className="flex min-h-0 flex-col overflow-hidden">
           <div className="shrink-0 border-b border-border px-4 py-2.5">
             <p className="text-sm font-semibold tracking-tight md:text-base">
-              Intelligence
+              Markets
             </p>
             <p className="text-[11px] text-muted-foreground md:text-xs">
-              Verdicts · rule risk · edges
+              Live contracts · open a trade
             </p>
           </div>
           <div className="min-h-0 flex-1 overflow-hidden">

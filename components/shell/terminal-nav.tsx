@@ -5,8 +5,7 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
 const links = [
-  { href: "/intelligence", label: "Intelligence", match: "/intelligence" },
-  { href: "/discover", label: "All events", match: "/discover" },
+  { href: "/intelligence", label: "Markets", match: "/intelligence" },
 ] as const;
 
 export function TerminalNav() {
@@ -30,10 +29,7 @@ export function TerminalNav() {
           >
             {link.label}
             {active ? (
-              <span
-                className="mt-0.5 block h-px bg-signal"
-                aria-hidden
-              />
+              <span className="mt-0.5 block h-px bg-signal" aria-hidden />
             ) : (
               <span className="mt-0.5 block h-px bg-transparent" aria-hidden />
             )}

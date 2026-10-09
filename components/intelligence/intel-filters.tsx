@@ -1,33 +1,42 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
+import { MARKET_CATEGORIES } from "@/lib/classify-category";
 import { cn } from "@/lib/utils";
-
-const filters = [
-  { id: "all", label: "All" },
-  { id: "edges", label: "Edges" },
-  { id: "traps", label: "Traps" },
-  { id: "related", label: "Related" },
-] as const;
 
 export function IntelFilters() {
   const router = useRouter();
   const params = useSearchParams();
-  const view = params.get("view") ?? "all";
+  const category = params.get("category") ?? "all";
 
-  function setView(next: string) {
-    router.push(next === "all" ? "/intelligence" : `/intelligence?view=${next}`);
+  function setCategory(next: string) {
+    const qs = new URLSearchParams();
+    if (next !== "all") qs.set("category", next);
+    const q = qs.toString();
+    router.push(q ? `/intelligence?${q}` : "/intelligence");
   }
 
   return (
     <div className="flex flex-wrap gap-1">
-      {filters.map((filter) => {
-        const active = view === filter.id;
+      <button
+        type="button"
+        onClick={() => setCategory("all")}
+        className={cn(
+          "px-2.5 py-1 font-mono text-[11px] uppercase tracking-wide transition-colors",
+          category === "all"
+            ? "bg-ink text-paper"
+            : "text-muted-foreground hover:bg-muted hover:text-foreground"
+        )}
+      >
+        All
+      </button>
+      {MARKET_CATEGORIES.map((cat) => {
+        const active = category === cat;
         return (
           <button
-            key={filter.id}
+            key={cat}
             type="button"
-            onClick={() => setView(filter.id)}
+            onClick={() => setCategory(cat)}
             className={cn(
               "px-2.5 py-1 font-mono text-[11px] uppercase tracking-wide transition-colors",
               active
@@ -35,7 +44,7 @@ export function IntelFilters() {
                 : "text-muted-foreground hover:bg-muted hover:text-foreground"
             )}
           >
-            {filter.label}
+            {cat}
           </button>
         );
       })}

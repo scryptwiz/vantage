@@ -1,0 +1,110 @@
+import { fetchPolymarketEventPage } from "@/lib/adapters/polymarket";
+import {
+  classifyCategory,
+  type MarketCategory,
+} from "@/lib/classify-category";
+import {
+  polymarketEventUrl,
+  polymarketTradeUrl,
+  type LiveMarketCase,
+  type MarketEventGroup,
+} from "@/lib/intel-live";
+import type { UnifiedEvent } from "@/types/unified-event";
+
+function unifiedToBoardCase(e: UnifiedEvent): LiveMarketCase | null {
+  const meta = e.market_meta ?? null;
+  const conditionId = meta?.contract_id?.trim();
+  if (!conditionId) return null;
+
+  return {
+    id: conditionId,
+    headline: e.headline,
+    summary: e.summary,
+    body_text: e.body_text ?? null,
+    published_at: e.published_at,
+    yes_price: meta?.yes_price ?? null,
+    no_price: meta?.no_price ?? null,
+    venue: meta?.venue ?? null,
+    volume_24h: meta?.volume_24h ?? null,
+    category: classifyCategory(
+      `${meta?.event_title ?? ""} ${e.headline} ${meta?.group_item_title ?? ""}`
+    ),
+    contract_id: conditionId,
+    clob_token_ids: meta?.clob_token_ids ?? [],
+    event_id: meta?.event_id ?? null,
+    event_title: meta?.event_title ?? null,
+    event_slug: meta?.event_slug ?? null,
+    group_item_title: meta?.group_item_title ?? null,
+    polymarket_url: polymarketTradeUrl(meta),
+    impacts: [],
+  };
+}
+
+// Live Polymarket events page
+export async function loadMarketsPageLive(options: {
+  offset?: number;
+  limit?: number;
+  category?: MarketCategory | "all";
+}): Promise<{
+  groups: MarketEventGroup[];
+  markets: LiveMarketCase[];
+  nextOffset: number;
+  hasMore: boolean;
+  fetched: number;
+}> {
+  const offset = Math.max(options.offset ?? 0, 0);
+  const limit = Math.min(Math.max(options.limit ?? 12, 1), 25);
+  const category = options.category ?? "all";
+
+  // Over-fetch a bit when filtering by category so the page isn't empty
+  const pull = category === "all" ? limit : Math.min(limit * 3, 40);
+  const bundles = await fetchPolymarketEventPage(pull, offset);
+  if (bundles.length === 0) {
+    return {
+      groups: [],
+      markets: [],
+      nextOffset: offset,
+      hasMore: false,
+      fetched: 0,
+    };
+  }
+
+  const ordered: MarketEventGroup[] = [];
+  for (const bundle of bundles) {
+    const markets: LiveMarketCase[] = [];
+    for (const e of bundle.markets) {
+      const row = unifiedToBoardCase(e);
+      if (row) markets.push(row);
+    }
+    if (markets.length === 0) continue;
+
+    const cat = classifyCategory(bundle.event_title);
+    if (category !== "all" && cat !== category) {
+      // Keep group if any child matches (sports/other edge cases)
+      if (!markets.some((m) => m.category === category)) continue;
+    }
+
+    ordered.push({
+      event_id: bundle.event_id,
+      event_title: bundle.event_title,
+      event_slug: bundle.event_slug,
+      polymarket_url: polymarketEventUrl(bundle.event_slug),
+      category: cat,
+      volume_24h: bundle.volume_24h || null,
+      markets,
+    });
+    if (ordered.length >= limit) break;
+  }
+
+  return {
+    groups: ordered,
+    markets: ordered.flatMap((g) => g.markets),
+    nextOffset: offset + bundles.length,
+    hasMore: bundles.length >= pull,
+    fetched: bundles.length,
+  };
+}
+
+// Alias — markets are always live from Polymarket now.
+export const loadMarketsPageFromDb = loadMarketsPageLive;
+export const loadMarketsPage = loadMarketsPageLive;

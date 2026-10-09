@@ -1,51 +1,83 @@
 import { Suspense } from "react";
-import { IntelFeed } from "@/components/intelligence/intel-feed";
 import { IntelFilters } from "@/components/intelligence/intel-filters";
-import { getIntelCases } from "@/lib/data";
+import { MarketsInfinite } from "@/components/intelligence/markets-infinite";
+import {
+  MARKET_CATEGORIES,
+  type MarketCategory,
+} from "@/lib/classify-category";
+import { loadMarketsPageLive } from "@/lib/markets-feed";
 
-export default async function IntelligencePage({
+export const dynamic = "force-dynamic";
+
+const PAGE_SIZE = 12;
+
+function parseCategory(raw: string | undefined): MarketCategory | "all" {
+  if (raw && (MARKET_CATEGORIES as string[]).includes(raw)) {
+    return raw as MarketCategory;
+  }
+  return "all";
+}
+
+export default async function MarketsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string }>;
+  searchParams: Promise<{ category?: string }>;
 }) {
   const params = await searchParams;
-  const viewParam = params.view ?? "all";
-  const view =
-    viewParam === "edges" ||
-    viewParam === "traps" ||
-    viewParam === "related"
-      ? viewParam
-      : "all";
+  const category = parseCategory(params.category);
 
-  const cases = getIntelCases(view);
-  const all = getIntelCases("all");
-  const edgeCount = all.filter(
-    (c) => c.intel.verdict === "research" || c.intel.verdict === "actionable"
-  ).length;
-  const trapCount = all.filter(
-    (c) => c.intel.verdict === "false_signal"
-  ).length;
+  let page = {
+    groups: [] as Awaited<ReturnType<typeof loadMarketsPageLive>>["groups"],
+    markets: [] as Awaited<ReturnType<typeof loadMarketsPageLive>>["markets"],
+    nextOffset: 0,
+    hasMore: false,
+    fetched: 0,
+  };
+  let error: string | null = null;
+
+  try {
+    page = await loadMarketsPageLive({
+      offset: 0,
+      limit: PAGE_SIZE,
+      category,
+    });
+  } catch (e) {
+    error = e instanceof Error ? e.message : "Failed to load markets";
+  }
+
+  const groups = Array.isArray(page.groups) ? page.groups : [];
+  const marketCount = groups.reduce(
+    (n, g) => n + (Array.isArray(g.markets) ? g.markets.length : 0),
+    0
+  );
 
   return (
     <div className="flex flex-col">
-      <div className="flex flex-col gap-3 border-b border-border px-4 py-5 md:flex-row md:items-end md:justify-between md:px-6">
+      <div className="flex flex-col gap-3 border-b border-border px-4 py-4 md:flex-row md:items-center md:justify-between md:px-6">
         <div>
-          <h1 className="text-lg font-semibold tracking-tight">Intelligence</h1>
-          <p className="mt-0.5 max-w-xl text-sm text-muted-foreground">
-            Cross-venue moves, classified — what looks like an edge, what is a
-            rule trap, and why.
-          </p>
+          <h1 className="text-lg font-semibold tracking-tight">Markets</h1>
         </div>
         <div className="flex flex-col items-start gap-2 md:items-end">
           <Suspense fallback={null}>
             <IntelFilters />
           </Suspense>
           <p className="font-mono text-xs text-muted-foreground">
-            {cases.length} shown · {edgeCount} edges · {trapCount} traps
+            {groups.length} events · {marketCount} outcomes
           </p>
         </div>
       </div>
-      <IntelFeed cases={cases} />
+      {error ? (
+        <p className="px-4 py-10 text-sm text-down md:px-6">{error}</p>
+      ) : (
+        <MarketsInfinite
+          key={category}
+          initialGroups={groups}
+          initialOffset={page.nextOffset}
+          initialHasMore={page.hasMore}
+          category={category}
+          preferLive
+        />
+      )}
     </div>
   );
 }

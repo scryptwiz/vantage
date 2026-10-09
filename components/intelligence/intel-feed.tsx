@@ -1,66 +1,212 @@
+"use client";
+
 import Link from "next/link";
-import { formatPoints } from "@/lib/data";
-import type { IntelCase } from "@/lib/data";
+import { useState } from "react";
+import type { LiveMarketCase, MarketEventGroup } from "@/lib/intel-live";
+import { cn } from "@/lib/utils";
 
-const verdictLabel: Record<string, string> = {
-  false_signal: "Trap risk",
-  research: "Research edge",
-  related: "Related only",
-  actionable: "Actionable",
-  quiet: "Quiet",
-};
+function pct(price: number | null): string {
+  if (price === null || Number.isNaN(price)) return "—";
+  return `${Math.round(price * 100)}¢`;
+}
 
-const matchLabel: Record<string, string> = {
-  equivalent: "Equivalent",
-  related: "Related",
-  uncertain: "Uncertain",
-  different: "Different",
-};
+function formatVol(volume: number | null): string {
+  if (volume == null || !Number.isFinite(volume) || volume <= 0) return "—";
+  if (volume >= 1_000_000) return `${(volume / 1_000_000).toFixed(1)}M`;
+  if (volume >= 1_000) return `${(volume / 1_000).toFixed(1)}K`;
+  return volume.toFixed(0);
+}
 
-export function IntelFeed({ cases }: { cases: IntelCase[] }) {
-  if (cases.length === 0) {
+function marketHref(item: LiveMarketCase, eventSlug?: string | null): string {
+  const base = `/intelligence/${encodeURIComponent(item.id)}`;
+  const slug = (eventSlug ?? item.event_slug)?.trim();
+  if (!slug) return base;
+  return `${base}?event=${encodeURIComponent(slug)}`;
+}
+
+function SubMarketRow({
+  item,
+  eventSlug,
+}: {
+  item: LiveMarketCase;
+  eventSlug?: string | null;
+}) {
+  const label = item.group_item_title || item.headline;
+  return (
+    <Link
+      href={marketHref(item, eventSlug)}
+      className="grid grid-cols-1 gap-1.5 px-4 py-2.5 transition-colors hover:bg-muted/50 md:grid-cols-[minmax(0,1fr)_88px_72px_72px_88px_72px] md:items-center md:gap-3 md:px-6 md:pl-10"
+    >
+      <p className="truncate text-sm tracking-tight text-foreground">{label}</p>
+      <p className="hidden md:block" aria-hidden />
+      <p className="font-mono text-sm tabular-nums text-up md:text-right">
+        <span className="mr-2 text-[10px] uppercase text-muted-foreground md:hidden">
+          Yes
+        </span>
+        {pct(item.yes_price)}
+      </p>
+      <p className="font-mono text-sm tabular-nums text-down md:text-right">
+        <span className="mr-2 text-[10px] uppercase text-muted-foreground md:hidden">
+          No
+        </span>
+        {pct(item.no_price)}
+      </p>
+      <p className="hidden md:block" aria-hidden />
+      <p className="font-mono text-[11px] uppercase tracking-wide text-signal md:text-right">
+        Open →
+      </p>
+    </Link>
+  );
+}
+
+function EventGroup({ group }: { group: MarketEventGroup }) {
+  const markets = Array.isArray(group.markets) ? group.markets : [];
+  const multi = markets.length > 1;
+  // Multi-outcome parents start collapsed
+  const [open, setOpen] = useState(false);
+
+  if (markets.length === 0) return null;
+
+  if (!multi) {
+    const only = markets[0]!;
+    return (
+      <li className="border-b border-border">
+        <Link
+          href={marketHref(only, group.event_slug)}
+          className="grid grid-cols-1 gap-2 px-4 py-3.5 transition-colors hover:bg-muted/50 md:grid-cols-[minmax(0,1fr)_88px_72px_72px_88px_72px] md:items-center md:gap-3 md:px-6"
+        >
+          <div className="min-w-0">
+            <p className="truncate text-sm font-medium tracking-tight">
+              {group.event_title}
+            </p>
+          </div>
+          <p className="hidden font-mono text-[11px] uppercase tracking-wide text-muted-foreground md:block">
+            {group.category}
+          </p>
+          <p className="font-mono text-sm tabular-nums text-up md:text-right">
+            {pct(only.yes_price)}
+          </p>
+          <p className="font-mono text-sm tabular-nums text-down md:text-right">
+            {pct(only.no_price)}
+          </p>
+          <p className="font-mono text-xs tabular-nums text-muted-foreground md:text-right">
+            {formatVol(group.volume_24h)}
+          </p>
+          <p className="font-mono text-[11px] uppercase tracking-wide text-signal md:text-right">
+            Open →
+          </p>
+        </Link>
+      </li>
+    );
+  }
+
+  return (
+    <li className="border-b border-border">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="grid w-full grid-cols-1 gap-2 px-4 py-3.5 text-left transition-colors hover:bg-muted/40 md:grid-cols-[minmax(0,1fr)_88px_72px_72px_88px_72px] md:items-center md:gap-3 md:px-6"
+      >
+        <div className="min-w-0">
+          <p className="truncate text-sm font-semibold tracking-tight">
+            <span className="mr-2 font-mono text-[10px] text-muted-foreground">
+              {open ? "▼" : "▶"}
+            </span>
+            {group.event_title}
+          </p>
+          <p className="mt-0.5 font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
+            {markets.length} outcomes
+          </p>
+        </div>
+        <p className="hidden font-mono text-[11px] uppercase tracking-wide text-muted-foreground md:block">
+          {group.category}
+        </p>
+        <p className="hidden md:block" />
+        <p className="hidden md:block" />
+        <p className="font-mono text-xs tabular-nums text-muted-foreground md:text-right">
+          {formatVol(group.volume_24h)}
+        </p>
+        <p
+          className={cn(
+            "font-mono text-[11px] uppercase tracking-wide md:text-right",
+            "text-muted-foreground"
+          )}
+        >
+          {open ? "Hide" : "Expand"}
+        </p>
+      </button>
+      {open ? (
+        <ul className="divide-y divide-border/70 border-t border-border/70 bg-muted/20">
+          {markets.map((m) => (
+            <li key={m.id}>
+              <SubMarketRow item={m} eventSlug={group.event_slug} />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </li>
+  );
+}
+
+export function IntelFeed({
+  groups,
+  cases,
+}: {
+  groups?: MarketEventGroup[] | null;
+  /** @deprecated prefer groups — kept for flat fallback */
+  cases?: LiveMarketCase[] | null;
+}) {
+  let resolved: MarketEventGroup[] = [];
+
+  if (Array.isArray(groups) && groups.length > 0) {
+    resolved = groups.filter(
+      (g): g is MarketEventGroup =>
+        !!g && Array.isArray(g.markets) && g.markets.length > 0
+    );
+  } else if (Array.isArray(cases) && cases.length > 0) {
+    const acc: Record<string, MarketEventGroup> = {};
+    for (const m of cases) {
+      if (!m?.id) continue;
+      const key = m.event_id ?? m.id;
+      if (!acc[key]) {
+        acc[key] = {
+          event_id: key,
+          event_title: m.event_title ?? m.headline,
+          event_slug: m.event_slug,
+          polymarket_url: m.polymarket_url,
+          category: m.category,
+          volume_24h: m.volume_24h,
+          markets: [],
+        };
+      }
+      acc[key]!.markets.push(m);
+    }
+    resolved = Object.values(acc);
+  }
+
+  if (resolved.length === 0) {
     return (
       <p className="px-4 py-10 text-sm text-muted-foreground md:px-6">
-        No cases match this filter.
+        No markets yet.
       </p>
     );
   }
 
   return (
-    <ul className="divide-y divide-border border-t border-border">
-      {cases.map(({ event, intel, briefing }) => (
-        <li key={event.id}>
-          <Link
-            href={`/events/${event.id}`}
-            className="block px-4 py-5 transition-colors hover:bg-muted/40 md:px-6"
-          >
-            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-              <p className="font-mono text-[11px] uppercase tracking-wide text-signal">
-                {verdictLabel[intel.verdict] ?? intel.verdict}
-                <span className="text-muted-foreground">
-                  {" "}
-                  · match {matchLabel[intel.match] ?? intel.match}
-                </span>
-              </p>
-              <p className="font-mono text-xs tabular-nums text-signal">
-                {formatPoints(event.divergence)}
-              </p>
-            </div>
-            <h2 className="mt-2 max-w-3xl text-base font-semibold tracking-tight text-foreground md:text-lg">
-              {event.title}
-            </h2>
-            <p className="mt-1.5 max-w-2xl text-sm font-medium tracking-tight text-foreground">
-              {intel.hook}
-            </p>
-            <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-              {briefing?.headline ?? intel.matchNote}
-            </p>
-            <p className="mt-3 text-xs font-medium text-signal">
-              Open case →
-            </p>
-          </Link>
-        </li>
-      ))}
-    </ul>
+    <div className="w-full">
+      <div className="sticky top-0 z-10 hidden border-b border-border bg-background/95 px-4 py-2 font-mono text-[10px] uppercase tracking-wide text-muted-foreground backdrop-blur-sm md:grid md:grid-cols-[minmax(0,1fr)_88px_72px_72px_88px_72px] md:gap-3 md:px-6">
+        <span>Event / outcome</span>
+        <span>Category</span>
+        <span className="text-right">Yes</span>
+        <span className="text-right">No</span>
+        <span className="text-right">Vol 24h</span>
+        <span className="text-right">Trade</span>
+      </div>
+      <ul>
+        {resolved.map((g) => (
+          <EventGroup key={g.event_id} group={g} />
+        ))}
+      </ul>
+    </div>
   );
 }

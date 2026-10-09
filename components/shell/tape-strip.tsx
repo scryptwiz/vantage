@@ -21,7 +21,7 @@ export function TapeStrip({ items }: { items: TapeItem[] }) {
           return (
             <Link
               key={`${item.id}-${index}`}
-              href={`/events/${item.eventId}`}
+              href="/intelligence"
               className="flex shrink-0 items-baseline gap-2 font-mono text-xs tracking-tight text-muted-foreground hover:text-foreground"
             >
               <span className="uppercase">{item.label}</span>

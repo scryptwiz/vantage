@@ -1,0 +1,56 @@
+# Smoke test — Polymarket live + Neon news only
+
+Markets/trades are **not** stored in Neon. Neon holds **news** (+ embeddings) for on-demand intelligence.
+
+Requires `.env.local`: `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `CRON_SECRET`, `GEMINI_API_KEY`.
+
+## Migrate
+
+```bash
+bun run db:migrate
+```
+
+Applies news-only `unified_events` + drops legacy `market_trades` / `market_news_impacts`.
+
+## Run
+
+```bash
+bun run dev
+set -a && source .env.local && set +a
+```
+
+## 1. Markets (live Polymarket — no DB write)
+
+Open [http://localhost:3000/intelligence](http://localhost:3000/intelligence).
+
+Optional Gamma smoke (does not store):
+
+```bash
+curl -s -X POST 'http://localhost:3000/api/ingest/venues?limit=5' \
+  -H "Authorization: Bearer $CRON_SECRET"
+```
+
+Expect `"stored": false`.
+
+## 2. News → Neon
+
+```bash
+curl -s -X POST 'http://localhost:3000/api/ingest/rss' \
+  -H "Authorization: Bearer $CRON_SECRET"
+
+curl -s -X POST 'http://localhost:3000/api/ingest/embed?limit=32' \
+  -H "Authorization: Bearer $CRON_SECRET"
+```
+
+## 3. Case → trade + intelligence
+
+1. Open a market → Polymarket link + live WS trades  
+2. **Analyze news impact** (embeds market in-memory, searches Neon news — no market row written)
+
+## Auth check
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' -X POST http://localhost:3000/api/ingest/rss
+```
+
+Should print `401`.
