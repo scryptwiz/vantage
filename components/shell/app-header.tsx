@@ -6,7 +6,7 @@ import type { TapeItem } from "@/types/market";
 
 export function AppHeader({ tape }: { tape: TapeItem[] }) {
   return (
-    <header className="sticky top-0 z-20 border-b border-border bg-background/95 backdrop-blur-sm">
+    <header className="sticky top-0 z-20 border-b border-border bg-background">
       <div className="flex h-12 items-center gap-3 px-3 md:px-4">
         <Link
           href="/intelligence"

@@ -1,6 +1,10 @@
+import { unstable_cache } from "next/cache";
 import { classifyCategory } from "@/lib/classify-category";
 import { contentHash } from "@/lib/hash";
 import type { UnifiedEvent } from "@/types/unified-event";
+
+/** Data-cache window so page views reuse Gamma instead of blocking paint. */
+const GAMMA_CACHE_SECONDS = 30;
 
 const GAMMA_EVENTS =
   "https://gamma-api.polymarket.com/events?active=true&closed=false&order=volume24hr&ascending=false";
@@ -166,7 +170,7 @@ export async function fetchPolymarketEventPage(
   const url = `${GAMMA_EVENTS}&limit=${take}&offset=${start}`;
   const res = await fetch(url, {
     headers: { Accept: "application/json" },
-    next: { revalidate: 0 },
+    next: { revalidate: GAMMA_CACHE_SECONDS },
   });
   if (!res.ok) {
     throw new Error(`Polymarket Gamma events error ${res.status}`);
@@ -279,7 +283,7 @@ async function fetchGammaMarketByConditionIds(
   const url = `https://gamma-api.polymarket.com/markets?condition_ids=${encodeURIComponent(conditionId)}&limit=1`;
   const res = await fetch(url, {
     headers: { Accept: "application/json" },
-    next: { revalidate: 0 },
+    next: { revalidate: GAMMA_CACHE_SECONDS },
   });
   if (!res.ok) {
     throw new Error(`Polymarket Gamma market lookup error ${res.status}`);
@@ -300,7 +304,7 @@ export async function fetchPolymarketMarketInEvent(
   const url = `https://gamma-api.polymarket.com/events?slug=${encodeURIComponent(slug)}`;
   const res = await fetch(url, {
     headers: { Accept: "application/json" },
-    next: { revalidate: 0 },
+    next: { revalidate: GAMMA_CACHE_SECONDS },
   });
   if (!res.ok) {
     throw new Error(`Polymarket Gamma event lookup error ${res.status}`);
@@ -326,7 +330,7 @@ async function fetchClobMarketByConditionId(
   const url = `https://clob.polymarket.com/markets/${encodeURIComponent(conditionId)}`;
   const res = await fetch(url, {
     headers: { Accept: "application/json" },
-    next: { revalidate: 0 },
+    next: { revalidate: GAMMA_CACHE_SECONDS },
   });
   if (res.status === 404) return null;
   if (!res.ok) {
@@ -341,7 +345,7 @@ async function fetchClobMarketByConditionId(
  * Gamma condition_ids misses many nested/inactive outcomes; fall back to parent
  * event (when slug known) then CLOB.
  */
-export async function fetchPolymarketMarketByConditionId(
+async function fetchPolymarketMarketByConditionIdUncached(
   conditionId: string,
   opts?: { eventSlug?: string | null }
 ): Promise<UnifiedEvent | null> {
@@ -360,6 +364,23 @@ export async function fetchPolymarketMarketByConditionId(
   return fetchClobMarketByConditionId(id);
 }
 
+const loadCachedMarket = unstable_cache(
+  async (conditionId: string, eventSlug: string) =>
+    fetchPolymarketMarketByConditionIdUncached(conditionId, {
+      eventSlug: eventSlug || null,
+    }),
+  ["gamma-market"],
+  { revalidate: GAMMA_CACHE_SECONDS }
+);
+
+export function fetchPolymarketMarketByConditionId(
+  conditionId: string,
+  opts?: { eventSlug?: string | null }
+): Promise<UnifiedEvent | null> {
+  const id = conditionId.trim();
+  if (!id) return Promise.resolve(null);
+  return loadCachedMarket(id, opts?.eventSlug?.trim() ?? "");
+}
 
 export async function fetchPolymarketMarkets(
   limit = 50,
@@ -379,7 +400,7 @@ export async function fetchPolymarketMarkets(
     const url = `${GAMMA_MARKETS}&limit=${take}&offset=${pageOffset}`;
     const res = await fetch(url, {
       headers: { Accept: "application/json" },
-      next: { revalidate: 0 },
+      next: { revalidate: GAMMA_CACHE_SECONDS },
     });
     if (!res.ok) {
       throw new Error(`Polymarket Gamma error ${res.status}`);

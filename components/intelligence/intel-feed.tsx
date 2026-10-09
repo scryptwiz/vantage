@@ -194,7 +194,7 @@ export function IntelFeed({
 
   return (
     <div className="w-full">
-      <div className="sticky top-0 z-10 hidden border-b border-border bg-background/95 px-4 py-2 font-mono text-[10px] uppercase tracking-wide text-muted-foreground backdrop-blur-sm md:grid md:grid-cols-[minmax(0,1fr)_88px_72px_72px_88px_72px] md:gap-3 md:px-6">
+      <div className="sticky top-0 z-10 hidden border-b border-border bg-background px-4 py-2 font-mono text-[10px] uppercase tracking-wide text-muted-foreground md:grid md:grid-cols-[minmax(0,1fr)_88px_72px_72px_88px_72px] md:gap-3 md:px-6">
         <span>Event / outcome</span>
         <span>Category</span>
         <span className="text-right">Yes</span>

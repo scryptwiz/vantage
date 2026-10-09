@@ -38,10 +38,24 @@ export function LiveTradesPanel({ tokenIds }: { tokenIds: string[] }) {
     if (!hasTokens) return;
 
     let closed = false;
+    let started = false;
     let pingTimer: ReturnType<typeof setInterval> | null = null;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let flushTimer: ReturnType<typeof setTimeout> | null = null;
+    const queue: LiveRow[] = [];
     let ws: WebSocket | null = null;
     seen.current = new Set();
+
+    function enqueue(row: LiveRow) {
+      queue.push(row);
+      if (flushTimer != null) return;
+      flushTimer = setTimeout(() => {
+        const batch = queue.splice(0, queue.length);
+        flushTimer = null;
+        if (batch.length === 0) return;
+        setRows((prev) => [...batch].reverse().concat(prev).slice(0, 40));
+      }, 200);
+    }
 
     function connect() {
       if (closed) return;
@@ -94,19 +108,14 @@ export function LiveTradesPanel({ tokenIds }: { tokenIds: string[] }) {
           if (seen.current.has(id)) continue;
           seen.current.add(id);
 
-          setRows((prev) =>
-            [
-              {
-                id,
-                side: sideRaw as "BUY" | "SELL",
-                outcome: null,
-                price,
-                size,
-                traded_at: ts,
-              },
-              ...prev,
-            ].slice(0, 40)
-          );
+          enqueue({
+            id,
+            side: sideRaw as "BUY" | "SELL",
+            outcome: null,
+            price,
+            size,
+            traded_at: ts,
+          });
         }
       };
 
@@ -124,10 +133,19 @@ export function LiveTradesPanel({ tokenIds }: { tokenIds: string[] }) {
       };
     }
 
-    connect();
+    const start = () => {
+      if (closed || started) return;
+      started = true;
+      connect();
+    };
+    const idleId = window.requestIdleCallback?.(start, { timeout: 1200 });
+    const timeoutId = idleId == null ? window.setTimeout(start, 250) : null;
 
     return () => {
       closed = true;
+      if (idleId != null) window.cancelIdleCallback(idleId);
+      if (timeoutId != null) window.clearTimeout(timeoutId);
+      if (flushTimer != null) clearTimeout(flushTimer);
       if (pingTimer) clearInterval(pingTimer);
       if (reconnectTimer) clearTimeout(reconnectTimer);
       ws?.close();
@@ -162,29 +180,31 @@ export function LiveTradesPanel({ tokenIds }: { tokenIds: string[] }) {
         </p>
       </div>
 
-      {rows.length === 0 ? (
-        <p className="mt-4 text-sm text-muted-foreground">Waiting for trades…</p>
-      ) : (
-        <ul className="mt-4 divide-y divide-border border-t border-border font-mono text-xs">
-          {rows.map((t) => (
-            <li
-              key={t.id}
-              className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5"
-            >
-              <span className={t.side === "BUY" ? "text-up" : "text-down"}>
-                {t.side}
-                {t.outcome ? ` ${t.outcome}` : ""}
-              </span>
-              <span className="tabular-nums text-signal">
-                {Math.round(t.price * 100)}¢ · size {t.size}
-              </span>
-              <span className="w-full text-muted-foreground md:w-auto">
-                {new Date(t.traded_at).toLocaleString()}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
+      <div className="mt-4 h-72 overflow-y-auto border-t border-border">
+        {rows.length === 0 ? (
+          <p className="py-4 text-sm text-muted-foreground">Waiting for trades…</p>
+        ) : (
+          <ul className="divide-y divide-border font-mono text-xs">
+            {rows.map((t) => (
+              <li
+                key={t.id}
+                className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5"
+              >
+                <span className={t.side === "BUY" ? "text-up" : "text-down"}>
+                  {t.side}
+                  {t.outcome ? ` ${t.outcome}` : ""}
+                </span>
+                <span className="tabular-nums text-signal">
+                  {Math.round(t.price * 100)}¢ · size {t.size}
+                </span>
+                <span className="w-full text-muted-foreground md:w-auto">
+                  {new Date(t.traded_at).toLocaleString()}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </section>
   );
 }

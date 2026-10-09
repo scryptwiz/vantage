@@ -1,29 +1,24 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CaseAnalyzeButton } from "@/components/intelligence/case-analyze-button";
+import { CaseSkeleton } from "@/components/intelligence/case-skeleton";
 import { LiveTradesPanel } from "@/components/intelligence/live-trades-panel";
 import { getMarketCaseById } from "@/lib/intel-live";
-
-export const dynamic = "force-dynamic";
 
 function pct(price: number | null): string {
   if (price === null || Number.isNaN(price)) return "—";
   return `${Math.round(price * 100)}¢`;
 }
 
-export default async function TradeCasePage({
-  params,
-  searchParams,
+async function TradeCase({
+  conditionId,
+  eventSlug,
 }: {
-  params: Promise<{ id: string }>;
-  searchParams: Promise<{ event?: string }>;
+  conditionId: string;
+  eventSlug: string | null;
 }) {
-  const { id: rawId } = await params;
-  const { event: eventSlug } = await searchParams;
-  const conditionId = decodeURIComponent(rawId);
-  const item = await getMarketCaseById(conditionId, {
-    eventSlug: eventSlug ? decodeURIComponent(eventSlug) : null,
-  });
+  const item = await getMarketCaseById(conditionId, { eventSlug });
   if (!item) notFound();
 
   return (
@@ -157,5 +152,24 @@ export default async function TradeCasePage({
         </div>
       </section>
     </div>
+  );
+}
+
+export default async function TradeCasePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ event?: string }>;
+}) {
+  const { id: rawId } = await params;
+  const { event: eventSlug } = await searchParams;
+  const conditionId = decodeURIComponent(rawId);
+  const slug = eventSlug ? decodeURIComponent(eventSlug) : null;
+
+  return (
+    <Suspense fallback={<CaseSkeleton />}>
+      <TradeCase conditionId={conditionId} eventSlug={slug} />
+    </Suspense>
   );
 }

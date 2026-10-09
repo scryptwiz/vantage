@@ -5,7 +5,6 @@ import {
 import { loadMarketsPageLive } from "@/lib/markets-feed";
 
 export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 function parseCategory(raw: string | null): MarketCategory | "all" {
@@ -29,16 +28,23 @@ export async function GET(request: Request) {
       category,
     });
 
-    return Response.json({
-      ok: true,
-      groups: page.groups,
-      markets: page.markets,
-      nextOffset: page.nextOffset,
-      hasMore: page.hasMore,
-      fetched: page.fetched,
-      source: "polymarket_live",
-      stored: false,
-    });
+    return Response.json(
+      {
+        ok: true,
+        groups: page.groups,
+        markets: page.markets,
+        nextOffset: page.nextOffset,
+        hasMore: page.hasMore,
+        fetched: page.fetched,
+        source: "polymarket_live",
+        stored: false,
+      },
+      {
+        headers: {
+          "Cache-Control": "public, s-maxage=30, stale-while-revalidate=60",
+        },
+      }
+    );
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Failed to load markets";

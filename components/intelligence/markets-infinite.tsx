@@ -83,14 +83,25 @@ export function MarketsInfinite({
     const node = sentinelRef.current;
     if (!node || !hasMore) return;
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) loadMore();
-      },
-      { root: null, rootMargin: "320px 0px", threshold: 0 }
-    );
-    observer.observe(node);
-    return () => observer.disconnect();
+    let observer: IntersectionObserver | null = null;
+    const start = () => {
+      observer = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((e) => e.isIntersecting)) loadMore();
+        },
+        { root: null, rootMargin: "160px 0px", threshold: 0 }
+      );
+      observer.observe(node);
+    };
+
+    const idleId = window.requestIdleCallback?.(start, { timeout: 1200 });
+    const timeoutId = idleId == null ? window.setTimeout(start, 400) : null;
+
+    return () => {
+      if (idleId != null) window.cancelIdleCallback(idleId);
+      if (timeoutId != null) window.clearTimeout(timeoutId);
+      observer?.disconnect();
+    };
   }, [hasMore, loadMore]);
 
   const list = Array.isArray(groups) ? groups : [];

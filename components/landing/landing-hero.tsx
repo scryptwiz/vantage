@@ -1,7 +1,4 @@
-"use client";
-
 import Link from "next/link";
-import { motion } from "motion/react";
 import { HeroTerminal } from "@/components/landing/hero-terminal";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -43,61 +40,31 @@ export function LandingHero({
       />
 
       <header className="relative z-10 flex items-center justify-between px-5 py-4 md:px-10">
-        <motion.p
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.5 }}
-          className="text-xl font-semibold tracking-tight md:text-2xl"
-        >
+        <p className="text-xl font-semibold tracking-tight md:text-2xl">
           {brand}
-        </motion.p>
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.15, duration: 0.45 }}
-          className="flex items-center gap-2"
-        >
+        </p>
+        <div className="flex items-center gap-2">
           <Link
             href={primaryCta.href}
             className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
           >
             {primaryCta.label}
           </Link>
-        </motion.div>
+        </div>
       </header>
 
       <div className="relative z-10 grid min-h-0 grid-cols-1 grid-rows-[auto_auto] gap-8 px-5 pb-12 pt-4 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.15fr)] md:grid-rows-[minmax(0,1fr)_auto_minmax(0,1fr)] md:gap-x-8 md:gap-y-0 md:px-0 md:pb-0 md:pt-0 md:pl-10 xl:pl-14 lg:gap-x-12">
         <div className="flex flex-col md:col-start-1 md:row-start-2">
-          <motion.p
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-            className="text-[clamp(3.25rem,11vw,7rem)] font-semibold leading-[0.9] tracking-tight text-foreground"
-          >
+          <p className="text-[clamp(3.25rem,11vw,7rem)] font-semibold leading-[0.9] tracking-tight text-foreground">
             {brand}
-          </motion.p>
-          <motion.h1
-            initial={{ opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.12, duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-            className="mt-5 max-w-md text-xl font-medium tracking-tight text-foreground md:text-2xl"
-          >
+          </p>
+          <h1 className="mt-5 max-w-md text-xl font-medium tracking-tight text-foreground md:text-2xl">
             {headline}
-          </motion.h1>
-          <motion.p
-            initial={{ opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.2, duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-            className="mt-3 max-w-md text-sm leading-relaxed text-muted-foreground md:text-base"
-          >
+          </h1>
+          <p className="mt-3 max-w-md text-sm leading-relaxed text-muted-foreground md:text-base">
             {support}
-          </motion.p>
-          <motion.div
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.28, duration: 0.5 }}
-            className="mt-7 flex flex-wrap items-center gap-3"
-          >
+          </p>
+          <div className="mt-7 flex flex-wrap items-center gap-3">
             <Link
               href={primaryCta.href}
               className={cn(buttonVariants({ size: "lg" }))}
@@ -110,15 +77,10 @@ export function LandingHero({
             >
               {secondaryCta.label}
             </Link>
-          </motion.div>
-          <motion.p
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.45, duration: 0.5 }}
-            className="mt-8 max-w-sm border-l-2 border-signal pl-3 text-xs leading-relaxed text-muted-foreground"
-          >
+          </div>
+          <p className="mt-8 max-w-sm border-l-2 border-signal pl-3 text-xs leading-relaxed text-muted-foreground">
             {promise}
-          </motion.p>
+          </p>
         </div>
 
         <div className="flex min-h-0 md:col-start-2 md:row-start-2 md:row-end-4">

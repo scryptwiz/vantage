@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache";
 import { fetchPolymarketEventPage } from "@/lib/adapters/polymarket";
 import {
   classifyCategory,
@@ -19,8 +20,8 @@ function unifiedToBoardCase(e: UnifiedEvent): LiveMarketCase | null {
   return {
     id: conditionId,
     headline: e.headline,
-    summary: e.summary,
-    body_text: e.body_text ?? null,
+    summary: "",
+    body_text: null,
     published_at: e.published_at,
     yes_price: meta?.yes_price ?? null,
     no_price: meta?.no_price ?? null,
@@ -30,7 +31,7 @@ function unifiedToBoardCase(e: UnifiedEvent): LiveMarketCase | null {
       `${meta?.event_title ?? ""} ${e.headline} ${meta?.group_item_title ?? ""}`
     ),
     contract_id: conditionId,
-    clob_token_ids: meta?.clob_token_ids ?? [],
+    clob_token_ids: [],
     event_id: meta?.event_id ?? null,
     event_title: meta?.event_title ?? null,
     event_slug: meta?.event_slug ?? null,
@@ -40,8 +41,9 @@ function unifiedToBoardCase(e: UnifiedEvent): LiveMarketCase | null {
   };
 }
 
-// Live Polymarket events page
-export async function loadMarketsPageLive(options: {
+// Live Polymarket events page. Cached slim so the board does not re-download
+// full Gamma payloads (descriptions blow past the cache size limit).
+async function loadMarketsPageLiveUncached(options: {
   offset?: number;
   limit?: number;
   category?: MarketCategory | "all";
@@ -103,6 +105,28 @@ export async function loadMarketsPageLive(options: {
     hasMore: bundles.length >= pull,
     fetched: bundles.length,
   };
+}
+
+const loadMarketsPageCached = unstable_cache(
+  async (offset: number, limit: number, category: string) =>
+    loadMarketsPageLiveUncached({
+      offset,
+      limit,
+      category: category as MarketCategory | "all",
+    }),
+  ["markets-board"],
+  { revalidate: 30 }
+);
+
+export function loadMarketsPageLive(options: {
+  offset?: number;
+  limit?: number;
+  category?: MarketCategory | "all";
+}) {
+  const offset = Math.max(options.offset ?? 0, 0);
+  const limit = Math.min(Math.max(options.limit ?? 12, 1), 25);
+  const category = options.category ?? "all";
+  return loadMarketsPageCached(offset, limit, category);
 }
 
 // Alias — markets are always live from Polymarket now.

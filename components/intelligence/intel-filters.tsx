@@ -1,26 +1,13 @@
-"use client";
-
-import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { MARKET_CATEGORIES } from "@/lib/classify-category";
 import { cn } from "@/lib/utils";
 
-export function IntelFilters() {
-  const router = useRouter();
-  const params = useSearchParams();
-  const category = params.get("category") ?? "all";
-
-  function setCategory(next: string) {
-    const qs = new URLSearchParams();
-    if (next !== "all") qs.set("category", next);
-    const q = qs.toString();
-    router.push(q ? `/intelligence?${q}` : "/intelligence");
-  }
-
+export function IntelFilters({ category }: { category: string }) {
   return (
     <div className="flex flex-wrap gap-1">
-      <button
-        type="button"
-        onClick={() => setCategory("all")}
+      <Link
+        href="/intelligence"
+        scroll={false}
         className={cn(
           "px-2.5 py-1 font-mono text-[11px] uppercase tracking-wide transition-colors",
           category === "all"
@@ -29,14 +16,14 @@ export function IntelFilters() {
         )}
       >
         All
-      </button>
+      </Link>
       {MARKET_CATEGORIES.map((cat) => {
         const active = category === cat;
         return (
-          <button
+          <Link
             key={cat}
-            type="button"
-            onClick={() => setCategory(cat)}
+            href={`/intelligence?category=${cat}`}
+            scroll={false}
             className={cn(
               "px-2.5 py-1 font-mono text-[11px] uppercase tracking-wide transition-colors",
               active
@@ -45,7 +32,7 @@ export function IntelFilters() {
             )}
           >
             {cat}
-          </button>
+          </Link>
         );
       })}
     </div>

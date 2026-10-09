@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { AnimatePresence, motion } from "motion/react";
+import { cn } from "@/lib/utils";
 import type { LandingGap, OpportunityVerdict } from "@/types/market";
 
 const verdictLabel: Record<OpportunityVerdict, string> = {
@@ -51,40 +51,32 @@ export function GapInspector({ gaps }: { gaps: LandingGap[] }) {
                       {gap.question}
                     </p>
                   </div>
-                  <motion.span
-                    animate={{ rotate: open ? 45 : 0 }}
-                    className="mt-1 shrink-0 font-mono text-xl text-signal"
+                  <span
+                    className={cn(
+                      "mt-1 shrink-0 font-mono text-xl text-signal transition-transform",
+                      open && "rotate-45"
+                    )}
                     aria-hidden
                   >
                     +
-                  </motion.span>
+                  </span>
                 </button>
-                <AnimatePresence initial={false}>
-                  {open ? (
-                    <motion.div
-                      initial={{ height: 0, opacity: 0 }}
-                      animate={{ height: "auto", opacity: 1 }}
-                      exit={{ height: 0, opacity: 0 }}
-                      transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-                      className="overflow-hidden"
+                {open ? (
+                  <div className="border-t border-border/70 bg-accent/40 pb-5 pl-2 pr-6 pt-4 md:pr-8">
+                    <p className="font-mono text-[11px] uppercase tracking-wide text-signal">
+                      {verdictLabel[gap.verdict]}
+                    </p>
+                    <p className="mt-2 max-w-2xl text-sm leading-relaxed text-foreground">
+                      {gap.reveal}
+                    </p>
+                    <Link
+                      href={gap.href}
+                      className="mt-4 inline-flex text-sm font-medium text-signal underline-offset-4 hover:underline"
                     >
-                      <div className="border-t border-border/70 bg-accent/40 pb-5 pl-2 pr-6 pt-4 md:pr-8">
-                        <p className="font-mono text-[11px] uppercase tracking-wide text-signal">
-                          {verdictLabel[gap.verdict]}
-                        </p>
-                        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-foreground">
-                          {gap.reveal}
-                        </p>
-                        <Link
-                          href={gap.href}
-                          className="mt-4 inline-flex text-sm font-medium text-signal underline-offset-4 hover:underline"
-                        >
-                          Open the event page →
-                        </Link>
-                      </div>
-                    </motion.div>
-                  ) : null}
-                </AnimatePresence>
+                      Open the event page →
+                    </Link>
+                  </div>
+                ) : null}
               </li>
             );
           })}
