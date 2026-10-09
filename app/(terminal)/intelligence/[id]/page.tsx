@@ -4,13 +4,9 @@ import { notFound } from "next/navigation";
 import { CaseAnalyzeButton } from "@/components/intelligence/case-analyze-button";
 import { CaseSkeleton } from "@/components/intelligence/case-skeleton";
 import { LiveTradesPanel } from "@/components/intelligence/live-trades-panel";
+import { PriceCards } from "@/components/intelligence/price-cards";
 import { categoryLabel } from "@/lib/classify-category";
 import { getMarketCaseById } from "@/lib/intel-live";
-
-function pct(price: number | null): string {
-  if (price === null || Number.isNaN(price)) return "—";
-  return `${Math.round(price * 100)}¢`;
-}
 
 async function TradeCase({
   conditionId,
@@ -59,63 +55,12 @@ async function TradeCase({
           {item.summary}
         </p>
 
-        <div className="mt-6 grid max-w-lg grid-cols-2 gap-3">
-          {item.polymarket_url ? (
-            <>
-              <a
-                href={item.polymarket_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="border border-up/30 bg-up/5 px-4 py-4 transition-colors hover:bg-up/10"
-              >
-                <p className="font-mono text-[10px] uppercase tracking-wide text-up">
-                  Buy Yes
-                </p>
-                <p className="mt-1 font-mono text-2xl tabular-nums text-up">
-                  {pct(item.yes_price)}
-                </p>
-                <p className="mt-2 font-mono text-[10px] uppercase tracking-wide text-up/80">
-                  Trade on Polymarket →
-                </p>
-              </a>
-              <a
-                href={item.polymarket_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="border border-down/30 bg-down/5 px-4 py-4 transition-colors hover:bg-down/10"
-              >
-                <p className="font-mono text-[10px] uppercase tracking-wide text-down">
-                  Buy No
-                </p>
-                <p className="mt-1 font-mono text-2xl tabular-nums text-down">
-                  {pct(item.no_price)}
-                </p>
-                <p className="mt-2 font-mono text-[10px] uppercase tracking-wide text-down/80">
-                  Trade on Polymarket →
-                </p>
-              </a>
-            </>
-          ) : (
-            <>
-              <div className="border border-up/30 bg-up/5 px-4 py-4">
-                <p className="font-mono text-[10px] uppercase tracking-wide text-up">
-                  Buy Yes
-                </p>
-                <p className="mt-1 font-mono text-2xl tabular-nums text-up">
-                  {pct(item.yes_price)}
-                </p>
-              </div>
-              <div className="border border-down/30 bg-down/5 px-4 py-4">
-                <p className="font-mono text-[10px] uppercase tracking-wide text-down">
-                  Buy No
-                </p>
-                <p className="mt-1 font-mono text-2xl tabular-nums text-down">
-                  {pct(item.no_price)}
-                </p>
-              </div>
-            </>
-          )}
-        </div>
+        <PriceCards
+          yesPrice={item.yes_price}
+          noPrice={item.no_price}
+          tokenIds={item.clob_token_ids}
+          href={item.polymarket_url}
+        />
 
         <div className="mt-4 flex flex-wrap items-center gap-3">
           {item.polymarket_url ? (

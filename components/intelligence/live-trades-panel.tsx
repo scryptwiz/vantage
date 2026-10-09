@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { subscribeClobMarket } from "@/components/intelligence/clob-market";
 import { cn } from "@/lib/utils";
-
-const MARKET_WS = "wss://ws-subscriptions-clob.polymarket.com/ws/market";
 
 type LiveRow = {
   id: string;
@@ -12,16 +11,6 @@ type LiveRow = {
   price: number;
   size: number;
   traded_at: string;
-};
-
-type WsTradeMsg = {
-  event_type?: string;
-  type?: string;
-  asset_id?: string;
-  price?: string | number;
-  size?: string | number;
-  side?: string;
-  timestamp?: string | number;
 };
 
 type ConnStatus = "connecting" | "live" | "error";
@@ -37,13 +26,8 @@ export function LiveTradesPanel({ tokenIds }: { tokenIds: string[] }) {
   useEffect(() => {
     if (!hasTokens) return;
 
-    let closed = false;
-    let started = false;
-    let pingTimer: ReturnType<typeof setInterval> | null = null;
-    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
     let flushTimer: ReturnType<typeof setTimeout> | null = null;
     const queue: LiveRow[] = [];
-    let ws: WebSocket | null = null;
     seen.current = new Set();
 
     function enqueue(row: LiveRow) {
@@ -57,98 +41,30 @@ export function LiveTradesPanel({ tokenIds }: { tokenIds: string[] }) {
       }, 200);
     }
 
-    function connect() {
-      if (closed) return;
-      ws = new WebSocket(MARKET_WS);
-
-      ws.onopen = () => {
-        if (closed || !ws) return;
-        ws.send(
-          JSON.stringify({
-            assets_ids: tokenIds,
-            type: "market",
-            custom_feature_enabled: true,
-          })
-        );
-        setConn("live");
-        pingTimer = setInterval(() => {
-          if (ws?.readyState === WebSocket.OPEN) ws.send("PING");
-        }, 10_000);
-      };
-
-      ws.onmessage = (evt) => {
-        const raw = String(evt.data ?? "");
-        if (!raw || raw === "PONG") return;
-
-        let msgs: WsTradeMsg[] = [];
-        try {
-          const parsed = JSON.parse(raw) as unknown;
-          msgs = Array.isArray(parsed)
-            ? (parsed as WsTradeMsg[])
-            : [parsed as WsTradeMsg];
-        } catch {
-          return;
+    const unsubscribe = subscribeClobMarket(tokenIds, (events) => {
+      for (const event of events) {
+        if (event.type === "status") {
+          setConn(event.status);
+          continue;
         }
-
-        for (const msg of msgs) {
-          const kind = msg.event_type ?? msg.type;
-          if (kind !== "last_trade_price") continue;
-
-          const price = Number(msg.price);
-          const size = Number(msg.size);
-          const sideRaw = String(msg.side ?? "").toUpperCase();
-          if (!Number.isFinite(price) || !Number.isFinite(size)) continue;
-          if (sideRaw !== "BUY" && sideRaw !== "SELL") continue;
-
-          const rawTs = Number(msg.timestamp);
-          const ts = Number.isFinite(rawTs)
-            ? new Date(rawTs < 1e12 ? rawTs * 1000 : rawTs).toISOString()
-            : new Date().toISOString();
-          const id = `ws-${msg.asset_id ?? "x"}-${msg.timestamp ?? Date.now()}-${price}-${size}`;
-          if (seen.current.has(id)) continue;
-          seen.current.add(id);
-
-          enqueue({
-            id,
-            side: sideRaw as "BUY" | "SELL",
-            outcome: null,
-            price,
-            size,
-            traded_at: ts,
-          });
-        }
-      };
-
-      ws.onerror = () => {
-        if (!closed) setConn("error");
-      };
-
-      ws.onclose = () => {
-        if (pingTimer) clearInterval(pingTimer);
-        pingTimer = null;
-        if (!closed) {
-          setConn("connecting");
-          reconnectTimer = setTimeout(connect, 2000);
-        }
-      };
-    }
-
-    const start = () => {
-      if (closed || started) return;
-      started = true;
-      connect();
-    };
-    const idleId = window.requestIdleCallback?.(start, { timeout: 1200 });
-    const timeoutId = idleId == null ? window.setTimeout(start, 250) : null;
+        if (event.type !== "trade") continue;
+        const id = `ws-${event.assetId}-${event.timestamp}-${event.price}-${event.size}`;
+        if (seen.current.has(id)) continue;
+        seen.current.add(id);
+        enqueue({
+          id,
+          side: event.side,
+          outcome: null,
+          price: event.price,
+          size: event.size,
+          traded_at: event.timestamp,
+        });
+      }
+    });
 
     return () => {
-      closed = true;
-      if (idleId != null) window.cancelIdleCallback(idleId);
-      if (timeoutId != null) window.clearTimeout(timeoutId);
       if (flushTimer != null) clearTimeout(flushTimer);
-      if (pingTimer) clearInterval(pingTimer);
-      if (reconnectTimer) clearTimeout(reconnectTimer);
-      ws?.close();
+      unsubscribe();
     };
   }, [hasTokens, tokenKey, tokenIds]);
 
