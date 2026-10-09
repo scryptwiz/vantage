@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { CaseAnalyzeButton } from "@/components/intelligence/case-analyze-button";
 import { CaseSkeleton } from "@/components/intelligence/case-skeleton";
 import { LiveTradesPanel } from "@/components/intelligence/live-trades-panel";
+import { categoryLabel } from "@/lib/classify-category";
 import { getMarketCaseById } from "@/lib/intel-live";
 
 function pct(price: number | null): string {
@@ -33,7 +34,7 @@ async function TradeCase({
 
         <div className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <p className="font-mono text-[11px] uppercase tracking-wide text-signal">
-            {item.venue ?? "polymarket"} · {item.category}
+            {item.venue ?? "polymarket"} · {categoryLabel(item.category)}
           </p>
         </div>
 

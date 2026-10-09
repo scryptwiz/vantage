@@ -1,4 +1,4 @@
-import { MARKET_CATEGORIES, type MarketCategory } from "@/lib/classify-category";
+import { coerceCategory, type MarketCategory } from "@/lib/classify-category";
 import type { ImpactDirection } from "@/lib/impact-prompt";
 import type { MarketMeta } from "@/types/unified-event";
 
@@ -66,11 +66,7 @@ export function polymarketEventUrl(
 }
 
 function categoryFromSector(sector: string[] | null | undefined): MarketCategory {
-  const first = sector?.[0];
-  if (first && (MARKET_CATEGORIES as string[]).includes(first)) {
-    return first as MarketCategory;
-  }
-  return "other";
+  return coerceCategory(sector?.[0]);
 }
 
 export function groupMarketsByEvent(

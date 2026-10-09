@@ -1,5 +1,8 @@
 import { unstable_cache } from "next/cache";
-import { classifyCategory } from "@/lib/classify-category";
+import {
+  categoriesForEvent,
+  type MarketCategory,
+} from "@/lib/classify-category";
 import { contentHash } from "@/lib/hash";
 import type { UnifiedEvent } from "@/types/unified-event";
 
@@ -40,6 +43,7 @@ type GammaEvent = {
   description?: string;
   volume24hr?: number;
   volume?: number;
+  tags?: GammaMarket["tags"];
   markets?: GammaMarket[];
 };
 
@@ -48,6 +52,7 @@ export type PolymarketEventBundle = {
   event_title: string;
   event_slug: string | null;
   volume_24h: number;
+  categories: MarketCategory[];
   markets: UnifiedEvent[];
 };
 
@@ -99,6 +104,7 @@ export function normalisePolymarketContract(
     event_id: string;
     event_title: string;
     event_slug: string | null;
+    tags?: GammaMarket["tags"];
   }
 ): UnifiedEvent | null {
   const headline = raw.question?.trim();
@@ -110,7 +116,7 @@ export function normalisePolymarketContract(
   const [yes, no] = parsePrices(raw.outcomePrices);
   const published =
     raw.createdAt ?? raw.endDateIso ?? raw.endDate ?? new Date().toISOString();
-  const keywords = tagLabels(raw.tags);
+  const keywords = tagLabels([...(parent?.tags ?? []), ...(raw.tags ?? [])]);
   const eventTitle = parent?.event_title ?? raw.events?.[0]?.title ?? headline;
   const eventId =
     parent?.event_id ??
@@ -118,10 +124,10 @@ export function normalisePolymarketContract(
   const eventSlug =
     parent?.event_slug ?? raw.events?.[0]?.slug ?? raw.slug ?? null;
   const groupItem = raw.groupItemTitle?.trim() || null;
-  const category = classifyCategory(
+  const category = categoriesForEvent(
     `${eventTitle} ${headline} ${groupItem ?? ""}`,
-    keywords
-  );
+    [...(parent?.tags ?? []), ...(raw.tags ?? [])]
+  )[0]!;
   const now = new Date().toISOString();
 
   return {
@@ -163,11 +169,15 @@ export function normalisePolymarketContract(
 /** Paginate parent events; each bundle includes nested outcome markets. */
 export async function fetchPolymarketEventPage(
   limit = 20,
-  offset = 0
+  offset = 0,
+  tagSlug?: string | null
 ): Promise<PolymarketEventBundle[]> {
   const take = Math.min(Math.max(limit, 1), 50);
   const start = Math.max(offset, 0);
-  const url = `${GAMMA_EVENTS}&limit=${take}&offset=${start}`;
+  const tag = tagSlug?.trim();
+  const url = `${GAMMA_EVENTS}&limit=${take}&offset=${start}${
+    tag ? `&tag_slug=${encodeURIComponent(tag)}` : ""
+  }`;
   const res = await fetch(url, {
     headers: { Accept: "application/json" },
     next: { revalidate: GAMMA_CACHE_SECONDS },
@@ -190,7 +200,9 @@ export async function fetchPolymarketEventPage(
       event_id: eventId,
       event_title: eventTitle,
       event_slug: eventSlug,
+      tags: ev.tags,
     };
+    const categories = categoriesForEvent(eventTitle, ev.tags);
     const markets: UnifiedEvent[] = [];
     for (const raw of ev.markets ?? []) {
       const normalised = normalisePolymarketContract(raw, parent);
@@ -202,6 +214,7 @@ export async function fetchPolymarketEventPage(
       event_title: eventTitle,
       event_slug: eventSlug,
       volume_24h: Number(ev.volume24hr ?? ev.volume ?? 0) || 0,
+      categories,
       markets,
     });
   }
@@ -240,7 +253,7 @@ function normaliseClobMarket(raw: ClobMarket): UnifiedEvent | null {
     .filter(Boolean);
   const now = new Date().toISOString();
   const keywords = (raw.tags ?? []).filter(Boolean);
-  const category = classifyCategory(headline, keywords);
+  const category = categoriesForEvent(headline, raw.tags ?? [])[0]!;
 
   return {
     id: crypto.randomUUID(),

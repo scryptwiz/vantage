@@ -46,7 +46,7 @@ export function HeroTerminal() {
 
       <div className="grid min-h-0 flex-1 grid-cols-[5.5rem_1fr] sm:grid-cols-[7rem_1fr] lg:grid-cols-[8rem_1fr]">
         <div className="border-r border-border bg-sidebar py-2.5 text-xs text-muted-foreground md:text-sm">
-          {["All", "Politics", "Macro", "Crypto"].map((label, i) => (
+          {["All", "Politics", "Sport", "Crypto"].map((label, i) => (
             <div
               key={label}
               className={

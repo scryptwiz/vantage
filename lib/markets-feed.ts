@@ -1,9 +1,6 @@
 import { unstable_cache } from "next/cache";
 import { fetchPolymarketEventPage } from "@/lib/adapters/polymarket";
-import {
-  classifyCategory,
-  type MarketCategory,
-} from "@/lib/classify-category";
+import { categoryTagSlug, type MarketCategory } from "@/lib/classify-category";
 import {
   polymarketEventUrl,
   polymarketTradeUrl,
@@ -12,7 +9,10 @@ import {
 } from "@/lib/intel-live";
 import type { UnifiedEvent } from "@/types/unified-event";
 
-function unifiedToBoardCase(e: UnifiedEvent): LiveMarketCase | null {
+function unifiedToBoardCase(
+  e: UnifiedEvent,
+  category: MarketCategory
+): LiveMarketCase | null {
   const meta = e.market_meta ?? null;
   const conditionId = meta?.contract_id?.trim();
   if (!conditionId) return null;
@@ -27,9 +27,7 @@ function unifiedToBoardCase(e: UnifiedEvent): LiveMarketCase | null {
     no_price: meta?.no_price ?? null,
     venue: meta?.venue ?? null,
     volume_24h: meta?.volume_24h ?? null,
-    category: classifyCategory(
-      `${meta?.event_title ?? ""} ${e.headline} ${meta?.group_item_title ?? ""}`
-    ),
+    category,
     contract_id: conditionId,
     clob_token_ids: [],
     event_id: meta?.event_id ?? null,
@@ -59,8 +57,16 @@ async function loadMarketsPageLiveUncached(options: {
   const category = options.category ?? "all";
 
   // Over-fetch a bit when filtering by category so the page isn't empty
-  const pull = category === "all" ? limit : Math.min(limit * 3, 40);
-  const bundles = await fetchPolymarketEventPage(pull, offset);
+  const tagSlug =
+    category === "all" || category === "more" ? null : categoryTagSlug(category);
+  const pull = tagSlug
+    ? category === "sport"
+      ? Math.min(limit * 3, 50)
+      : limit
+    : category === "more"
+      ? Math.min(limit * 4, 50)
+      : limit;
+  const bundles = await fetchPolymarketEventPage(pull, offset, tagSlug);
   if (bundles.length === 0) {
     return {
       groups: [],
@@ -74,17 +80,15 @@ async function loadMarketsPageLiveUncached(options: {
   const ordered: MarketEventGroup[] = [];
   for (const bundle of bundles) {
     const markets: LiveMarketCase[] = [];
+    const categories = bundle.categories?.length ? bundle.categories : ["more"];
+    const cat = categories[0]!;
+    if (category !== "all" && !categories.includes(category)) continue;
+
     for (const e of bundle.markets) {
-      const row = unifiedToBoardCase(e);
+      const row = unifiedToBoardCase(e, cat);
       if (row) markets.push(row);
     }
     if (markets.length === 0) continue;
-
-    const cat = classifyCategory(bundle.event_title);
-    if (category !== "all" && cat !== category) {
-      // Keep group if any child matches (sports/other edge cases)
-      if (!markets.some((m) => m.category === category)) continue;
-    }
 
     ordered.push({
       event_id: bundle.event_id,
@@ -114,7 +118,7 @@ const loadMarketsPageCached = unstable_cache(
       limit,
       category: category as MarketCategory | "all",
     }),
-  ["markets-board"],
+  ["markets-board-tags-v2"],
   { revalidate: 30 }
 );
 

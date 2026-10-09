@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { MARKET_CATEGORIES } from "@/lib/classify-category";
+import { CATEGORY_LABELS, MARKET_CATEGORIES } from "@/lib/classify-category";
 import { cn } from "@/lib/utils";
 
 export function IntelFilters({ category }: { category: string }) {
@@ -31,7 +31,7 @@ export function IntelFilters({ category }: { category: string }) {
                 : "text-muted-foreground hover:bg-muted hover:text-foreground"
             )}
           >
-            {cat}
+            {CATEGORY_LABELS[cat]}
           </Link>
         );
       })}

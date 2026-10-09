@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { categoryLabel } from "@/lib/classify-category";
 import type { LiveMarketCase, MarketEventGroup } from "@/lib/intel-live";
 import { cn } from "@/lib/utils";
 
@@ -35,7 +36,7 @@ function SubMarketRow({
   return (
     <Link
       href={marketHref(item, eventSlug)}
-      className="grid grid-cols-1 gap-1.5 px-4 py-2.5 transition-colors hover:bg-muted/50 md:grid-cols-[minmax(0,1fr)_88px_72px_72px_88px_72px] md:items-center md:gap-3 md:px-6 md:pl-10"
+      className="grid grid-cols-1 gap-1.5 px-4 py-2.5 transition-colors hover:bg-muted/50 md:grid-cols-[minmax(0,1fr)_112px_72px_72px_88px_72px] md:items-center md:gap-3 md:px-6 md:pl-10"
     >
       <p className="truncate text-sm tracking-tight text-foreground">{label}</p>
       <p className="hidden md:block" aria-hidden />
@@ -73,7 +74,7 @@ function EventGroup({ group }: { group: MarketEventGroup }) {
       <li className="border-b border-border">
         <Link
           href={marketHref(only, group.event_slug)}
-          className="grid grid-cols-1 gap-2 px-4 py-3.5 transition-colors hover:bg-muted/50 md:grid-cols-[minmax(0,1fr)_88px_72px_72px_88px_72px] md:items-center md:gap-3 md:px-6"
+          className="grid grid-cols-1 gap-2 px-4 py-3.5 transition-colors hover:bg-muted/50 md:grid-cols-[minmax(0,1fr)_112px_72px_72px_88px_72px] md:items-center md:gap-3 md:px-6"
         >
           <div className="min-w-0">
             <p className="truncate text-sm font-medium tracking-tight">
@@ -81,7 +82,7 @@ function EventGroup({ group }: { group: MarketEventGroup }) {
             </p>
           </div>
           <p className="hidden font-mono text-[11px] uppercase tracking-wide text-muted-foreground md:block">
-            {group.category}
+            {categoryLabel(group.category)}
           </p>
           <p className="font-mono text-sm tabular-nums text-up md:text-right">
             {pct(only.yes_price)}
@@ -105,7 +106,7 @@ function EventGroup({ group }: { group: MarketEventGroup }) {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="grid w-full grid-cols-1 gap-2 px-4 py-3.5 text-left transition-colors hover:bg-muted/40 md:grid-cols-[minmax(0,1fr)_88px_72px_72px_88px_72px] md:items-center md:gap-3 md:px-6"
+        className="grid w-full grid-cols-1 gap-2 px-4 py-3.5 text-left transition-colors hover:bg-muted/40 md:grid-cols-[minmax(0,1fr)_112px_72px_72px_88px_72px] md:items-center md:gap-3 md:px-6"
       >
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold tracking-tight">
@@ -119,7 +120,7 @@ function EventGroup({ group }: { group: MarketEventGroup }) {
           </p>
         </div>
         <p className="hidden font-mono text-[11px] uppercase tracking-wide text-muted-foreground md:block">
-          {group.category}
+          {categoryLabel(group.category)}
         </p>
         <p className="hidden md:block" />
         <p className="hidden md:block" />
@@ -194,7 +195,7 @@ export function IntelFeed({
 
   return (
     <div className="w-full">
-      <div className="sticky top-0 z-10 hidden border-b border-border bg-background px-4 py-2 font-mono text-[10px] uppercase tracking-wide text-muted-foreground md:grid md:grid-cols-[minmax(0,1fr)_88px_72px_72px_88px_72px] md:gap-3 md:px-6">
+      <div className="sticky top-0 z-10 hidden border-b border-border bg-background px-4 py-2 font-mono text-[10px] uppercase tracking-wide text-muted-foreground md:grid md:grid-cols-[minmax(0,1fr)_112px_72px_72px_88px_72px] md:gap-3 md:px-6">
         <span>Event / outcome</span>
         <span>Category</span>
         <span className="text-right">Yes</span>
