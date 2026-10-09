@@ -80,8 +80,10 @@ async function loadMarketsPageLiveUncached(options: {
   const ordered: MarketEventGroup[] = [];
   for (const bundle of bundles) {
     const markets: LiveMarketCase[] = [];
-    const categories = bundle.categories?.length ? bundle.categories : ["more"];
-    const cat = categories[0]!;
+    const categories: MarketCategory[] = bundle.categories?.length
+      ? bundle.categories
+      : ["more"];
+    const cat: MarketCategory = categories[0] ?? "more";
     if (category !== "all" && !categories.includes(category)) continue;
 
     for (const e of bundle.markets) {
