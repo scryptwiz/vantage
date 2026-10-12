@@ -5,6 +5,18 @@ import {
   parseImpactJson,
   type ImpactScore,
 } from "@/lib/impact-prompt";
+import {
+  VERDICT_SYSTEM_INSTRUCTION,
+  buildVerdictUserPrompt,
+  parseVerdictJson,
+  type MarketVerdict,
+} from "@/lib/verdict-prompt";
+import {
+  EVIDENCE_PLAN_SYSTEM_INSTRUCTION,
+  buildEvidencePlanUserPrompt,
+  parseEvidencePlanJson,
+  type EvidencePlan,
+} from "@/lib/evidence-plan-prompt";
 
 export type { ImpactDirection, ImpactScore } from "@/lib/impact-prompt";
 
@@ -56,6 +68,11 @@ export async function scoreNewsImpactWithGemini(input: {
   marketRules: string;
   newsHeadline: string;
   newsSummary: string;
+  yesLabel?: string | null;
+  noLabel?: string | null;
+  marketKind?: string | null;
+  asOfDate?: string | null;
+  newsPublishedAt?: string | null;
 }): Promise<ImpactScore> {
   const genAI = getClient();
   const preferred = impactModelId();
@@ -99,4 +116,98 @@ export async function scoreNewsImpactWithGemini(input: {
   throw lastError instanceof Error
     ? lastError
     : new Error("Gemini impact scoring failed");
+}
+
+export async function scoreMarketVerdictWithGemini(
+  input: Parameters<typeof buildVerdictUserPrompt>[0]
+): Promise<MarketVerdict> {
+  const genAI = getClient();
+  const preferred = impactModelId();
+  const models = [
+    preferred,
+    "gemini-3.6-flash",
+    "gemini-3.5-flash",
+    "gemini-3.5-flash-lite",
+  ].filter((id, i, arr) => arr.indexOf(id) === i);
+
+  const userPrompt = buildVerdictUserPrompt(input);
+  let lastError: unknown;
+
+  for (let attempt = 0; attempt < models.length; attempt++) {
+    const modelId = models[attempt]!;
+    if (attempt > 0) await sleep(IMPACT_GAP_MS);
+    try {
+      const model = genAI.getGenerativeModel({
+        model: modelId,
+        systemInstruction: VERDICT_SYSTEM_INSTRUCTION,
+        generationConfig: {
+          temperature: 0.2,
+          responseMimeType: "application/json",
+        },
+      });
+      const result = await model.generateContent(userPrompt);
+      return parseVerdictJson(result.response.text());
+    } catch (error) {
+      lastError = error;
+      const message = error instanceof Error ? error.message : String(error);
+      if (
+        !/503|429|404|high demand|not found|fetch failed|ECONNRESET|ETIMEDOUT|unavailable|quota/i.test(
+          message
+        )
+      ) {
+        throw error;
+      }
+    }
+  }
+
+  throw lastError instanceof Error
+    ? lastError
+    : new Error("Gemini verdict scoring failed");
+}
+
+export async function planEvidenceWithGemini(
+  input: Parameters<typeof buildEvidencePlanUserPrompt>[0]
+): Promise<EvidencePlan> {
+  const genAI = getClient();
+  const preferred = impactModelId();
+  const models = [
+    preferred,
+    "gemini-3.6-flash",
+    "gemini-3.5-flash",
+    "gemini-3.5-flash-lite",
+  ].filter((id, i, arr) => arr.indexOf(id) === i);
+
+  const userPrompt = buildEvidencePlanUserPrompt(input);
+  let lastError: unknown;
+
+  for (let attempt = 0; attempt < models.length; attempt++) {
+    const modelId = models[attempt]!;
+    if (attempt > 0) await sleep(IMPACT_GAP_MS);
+    try {
+      const model = genAI.getGenerativeModel({
+        model: modelId,
+        systemInstruction: EVIDENCE_PLAN_SYSTEM_INSTRUCTION,
+        generationConfig: {
+          temperature: 0.2,
+          responseMimeType: "application/json",
+        },
+      });
+      const result = await model.generateContent(userPrompt);
+      return parseEvidencePlanJson(result.response.text());
+    } catch (error) {
+      lastError = error;
+      const message = error instanceof Error ? error.message : String(error);
+      if (
+        !/503|429|404|high demand|not found|fetch failed|ECONNRESET|ETIMEDOUT|unavailable|quota/i.test(
+          message
+        )
+      ) {
+        throw error;
+      }
+    }
+  }
+
+  throw lastError instanceof Error
+    ? lastError
+    : new Error("Gemini evidence planning failed");
 }

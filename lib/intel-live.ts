@@ -33,6 +33,8 @@ export type LiveMarketCase = {
   event_slug: string | null;
   group_item_title: string | null;
   polymarket_url: string | null;
+  /** Closed, inactive, or price-settled — hide analyze. */
+  closed: boolean;
   impacts: LiveImpact[];
 };
 
@@ -111,14 +113,21 @@ export async function getMarketCaseById(
   if (!event?.market_meta?.contract_id) return null;
 
   const meta = event.market_meta;
+  const yes = meta.yes_price ?? null;
+  const no = meta.no_price ?? null;
+  const settled =
+    yes != null &&
+    no != null &&
+    ((yes >= 0.98 && no <= 0.02) || (no >= 0.98 && yes <= 0.02));
+
   return {
     id: meta.contract_id,
     headline: event.headline,
     summary: event.summary,
     body_text: event.body_text ?? null,
     published_at: event.published_at,
-    yes_price: meta.yes_price ?? null,
-    no_price: meta.no_price ?? null,
+    yes_price: yes,
+    no_price: no,
     venue: meta.venue ?? null,
     volume_24h: meta.volume_24h ?? null,
     category: categoryFromSector(event.sector),
@@ -129,6 +138,7 @@ export async function getMarketCaseById(
     event_slug: meta.event_slug ?? null,
     group_item_title: meta.group_item_title ?? null,
     polymarket_url: polymarketTradeUrl(meta),
+    closed: Boolean(meta.closed) || settled,
     impacts: [],
   };
 }

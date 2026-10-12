@@ -22,6 +22,11 @@ export async function scoreNewsImpact(input: {
   marketRules: string;
   newsHeadline: string;
   newsSummary: string;
+  yesLabel?: string | null;
+  noLabel?: string | null;
+  marketKind?: string | null;
+  asOfDate?: string | null;
+  newsPublishedAt?: string | null;
 }): Promise<ImpactScore & { provider: "gemini" | "ollama" }> {
   const force =
     process.env.IMPACT_PROVIDER?.trim().toLowerCase() === "ollama"

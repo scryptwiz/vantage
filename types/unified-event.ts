@@ -19,6 +19,8 @@ export interface MarketMeta {
   maker_fee?: number;
   taker_fee?: number;
   resolution_conditions: string;
+  /** Polymarket closed / inactive — no live trade or analyze. */
+  closed?: boolean;
 }
 
 export interface NewsMeta {

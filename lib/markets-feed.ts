@@ -35,6 +35,7 @@ function unifiedToBoardCase(
     event_slug: meta?.event_slug ?? null,
     group_item_title: meta?.group_item_title ?? null,
     polymarket_url: polymarketTradeUrl(meta),
+    closed: Boolean(meta?.closed),
     impacts: [],
   };
 }
@@ -88,7 +89,8 @@ async function loadMarketsPageLiveUncached(options: {
 
     for (const e of bundle.markets) {
       const row = unifiedToBoardCase(e, cat);
-      if (row) markets.push(row);
+      // Board only lists open outcomes — closed/settled subtrades stay off the list.
+      if (row && !row.closed) markets.push(row);
     }
     if (markets.length === 0) continue;
 
@@ -120,7 +122,7 @@ const loadMarketsPageCached = unstable_cache(
       limit,
       category: category as MarketCategory | "all",
     }),
-  ["markets-board-tags-v2"],
+  ["markets-board-open-only-v1"],
   { revalidate: 30 }
 );
 

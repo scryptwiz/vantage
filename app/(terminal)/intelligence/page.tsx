@@ -85,12 +85,9 @@ export default async function MarketsPage({
 
   return (
     <div className="flex flex-col">
-      <div className="flex flex-col gap-3 border-b border-border px-4 py-4 md:flex-row md:items-center md:justify-between md:px-6">
-        <div>
+      <div className="border-b border-border px-4 py-4 md:px-6">
+        <div className="flex items-baseline justify-between gap-3">
           <h1 className="text-lg font-semibold tracking-tight">Markets</h1>
-        </div>
-        <div className="flex flex-col items-start gap-2 md:items-end">
-          <IntelFilters category={category} />
           <Suspense
             fallback={
               <p
@@ -103,6 +100,9 @@ export default async function MarketsPage({
           >
             <MarketsMeta category={category} />
           </Suspense>
+        </div>
+        <div className="mt-3">
+          <IntelFilters category={category} />
         </div>
       </div>
       <Suspense fallback={<MarketsSkeleton />}>

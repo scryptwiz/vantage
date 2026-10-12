@@ -1,0 +1,208 @@
+export type VerdictStance = "lean_yes" | "lean_no" | "stay_away";
+
+export type MarketVerdict = {
+  stance: VerdictStance;
+  confidence: number;
+  summary: string;
+};
+
+export type VerdictNewsImpact = {
+  direction: string;
+  confidence: number;
+  reason: string;
+  news_headline: string;
+};
+
+export type VerdictWikiPage = {
+  title: string;
+  extract: string;
+};
+
+/**
+ * Domain-agnostic synthesis. Resolution rules + scored impacts are the only inputs —
+ * do not encode sport/war/politics special cases here.
+ */
+export const VERDICT_SYSTEM_INSTRUCTION = `You are Vantage — a prediction-market trading desk analyst helping users decide.
+
+Synthesize ONE overall stance from:
+1. Scored news impacts (primary signal for lean_yes / lean_no)
+2. Optional Wikipedia background (context only — never invent a lean from wiki alone)
+3. Current prices (context only — do not chase the market blindly)
+
+Knowledge cutoff:
+- Do NOT settle from pretrained memory.
+- Wikipedia may lag — background only.
+- Stance must come from the scored impacts + written rules in this prompt.
+
+Trading desk rules (not courtroom rules):
+1. Purpose is decision aid. Prefer a directional lean when at least one impact gives a usable edge under the resolution rules — even if attribution is incomplete and confidence is moderate (~0.4+).
+2. lean_yes / lean_no = "a sharp trader would tilt this way given the linked news," not "we have settlement-grade proof."
+3. stay_away only when there is truly no edge: empty impacts, all noise/wait, equal conflict on both sides, or pure speculation with no rule-aligned action.
+4. One solid directional headline outweighs several unrelated "unclear" items. Do not let a pile of wait-items veto a real lean.
+5. Conflicting yes+no impacts of similar strength → stay_away. Otherwise take the stronger side and lower confidence.
+6. Calibrate confidence honestly (soft lean ~0.4–0.55; stronger ~0.6–0.75). Never fake high certainty.
+7. Wikipedia is background only.
+8. Stance enum: lean_yes | lean_no | stay_away.
+9. Output MUST be a single JSON object only — no markdown.
+
+JSON schema:
+{
+  "stance": "lean_yes" | "lean_no" | "stay_away",
+  "confidence": number,
+  "summary": string
+}
+
+Field rules:
+- confidence 0–1.
+- summary: 2–3 short sentences for a trader — say the lean and the caveat. Informational, not financial advice.`;
+
+export function buildVerdictUserPrompt(input: {
+  marketHeadline: string;
+  marketRules: string;
+  yesPrice: number | null;
+  noPrice: number | null;
+  impacts: VerdictNewsImpact[];
+  background: VerdictWikiPage[];
+  evidenceMode?: string | null;
+  marketKind?: string | null;
+  asOfDate?: string | null;
+}): string {
+  const impactsBlock =
+    input.impacts.length === 0
+      ? "(none — no related news linked)"
+      : input.impacts
+          .map(
+            (i, idx) =>
+              `${idx + 1}. [${i.direction}/${Math.round(i.confidence * 100)}%] ${i.news_headline}\n   ${i.reason}`
+          )
+          .join("\n");
+
+  const wikiBlock =
+    input.background.length === 0
+      ? "(none)"
+      : input.background
+          .map(
+            (p, idx) =>
+              `${idx + 1}. ${p.title}\n   ${p.extract.slice(0, 900)}`
+          )
+          .join("\n\n");
+
+  const yes =
+    input.yesPrice != null && Number.isFinite(input.yesPrice)
+      ? input.yesPrice.toFixed(2)
+      : "n/a";
+  const no =
+    input.noPrice != null && Number.isFinite(input.noPrice)
+      ? input.noPrice.toFixed(2)
+      : "n/a";
+
+  return `## Contract
+Question: ${input.marketHeadline}
+As of (UTC): ${input.asOfDate?.trim() || "n/a"}
+
+Resolution rules (what settles the market — lean on probability shifts, not courtroom proof):
+${input.marketRules.slice(0, 2500) || "(none provided)"}
+
+Current prices: YES=${yes} NO=${no}
+Planner hints (optional): kind=${input.marketKind ?? "n/a"} mode=${input.evidenceMode ?? "n/a"}
+
+## Scored news impacts
+${impactsBlock}
+
+## Wikipedia background (context only)
+${wikiBlock}
+
+## Task
+Give a trading stance. Soft directional leans beat stay_away when there is a usable edge. Ignore pretrained world knowledge.
+Return JSON only.`;
+}
+
+export function parseVerdictJson(raw: string): MarketVerdict {
+  let parsed: Partial<MarketVerdict>;
+  try {
+    parsed = JSON.parse(raw) as Partial<MarketVerdict>;
+  } catch {
+    const match = raw.match(/\{[\s\S]*\}/);
+    if (!match) throw new Error("Verdict model response was not JSON");
+    parsed = JSON.parse(match[0]) as Partial<MarketVerdict>;
+  }
+
+  const stance =
+    parsed.stance === "lean_yes" ||
+    parsed.stance === "lean_no" ||
+    parsed.stance === "stay_away"
+      ? parsed.stance
+      : "stay_away";
+
+  const confidence = Number(parsed.confidence);
+  return {
+    stance,
+    confidence: Number.isFinite(confidence)
+      ? Math.min(1, Math.max(0, confidence))
+      : 0,
+    summary: String(parsed.summary ?? "").slice(0, 800),
+  };
+}
+
+/** Deterministic fallback when LLM synthesis is unavailable. */
+export function heuristicVerdict(input: {
+  impacts: VerdictNewsImpact[];
+  hasBackground: boolean;
+}): MarketVerdict {
+  if (input.impacts.length === 0) {
+    return {
+      stance: "stay_away",
+      confidence: input.hasBackground ? 0.4 : 0.5,
+      summary: input.hasBackground
+        ? "Background is available, but no news catalyst yet. Stay away until a directional headline appears."
+        : "Not enough related news was found. Stay away rather than forcing a lean.",
+    };
+  }
+
+  const LEAN_FLOOR = 0.4;
+  const yes = input.impacts.filter(
+    (i) => i.direction === "yes" && i.confidence >= LEAN_FLOOR
+  );
+  const no = input.impacts.filter(
+    (i) => i.direction === "no" && i.confidence >= LEAN_FLOOR
+  );
+
+  const bestYes = yes.reduce((m, i) => Math.max(m, i.confidence), 0);
+  const bestNo = no.reduce((m, i) => Math.max(m, i.confidence), 0);
+
+  if (yes.length > 0 && no.length > 0 && Math.abs(bestYes - bestNo) < 0.12) {
+    return {
+      stance: "stay_away",
+      confidence: 0.45,
+      summary:
+        "Related headlines pull both ways under the resolution rules. Stay away until one side dominates.",
+    };
+  }
+
+  if (bestYes >= LEAN_FLOOR && bestYes >= bestNo) {
+    const conf =
+      yes.reduce((s, i) => s + i.confidence, 0) / Math.max(yes.length, 1);
+    return {
+      stance: "lean_yes",
+      confidence: Math.min(0.8, Math.max(0.4, conf)),
+      summary: `News leans YES (${yes.length} supporting headline${yes.length === 1 ? "" : "s"}; soft edge OK). Informational only — not financial advice.`,
+    };
+  }
+
+  if (bestNo >= LEAN_FLOOR && bestNo > bestYes) {
+    const conf =
+      no.reduce((s, i) => s + i.confidence, 0) / Math.max(no.length, 1);
+    return {
+      stance: "lean_no",
+      confidence: Math.min(0.8, Math.max(0.4, conf)),
+      summary: `News leans NO (${no.length} supporting headline${no.length === 1 ? "" : "s"}; soft edge OK). Informational only — not financial advice.`,
+    };
+  }
+
+  return {
+    stance: "stay_away",
+    confidence: 0.35,
+    summary:
+      "Linked headlines do not yet give a usable trading edge. Stay away for now.",
+  };
+}

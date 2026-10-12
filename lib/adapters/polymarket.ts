@@ -25,6 +25,8 @@ type GammaMarket = {
   createdAt?: string;
   endDate?: string;
   endDateIso?: string;
+  active?: boolean;
+  closed?: boolean;
   outcomePrices?: string | string[];
   volume24hr?: number;
   volumeNum?: number;
@@ -129,6 +131,10 @@ export function normalisePolymarketContract(
     [...(parent?.tags ?? []), ...(raw.tags ?? [])]
   )[0]!;
   const now = new Date().toISOString();
+  const settled =
+    (yes >= 0.98 && no <= 0.02) || (no >= 0.98 && yes <= 0.02);
+  // Do not treat active=false alone as closed — nested outcomes are often inactive.
+  const closed = raw.closed === true || settled;
 
   return {
     id: crypto.randomUUID(),
@@ -161,6 +167,7 @@ export function normalisePolymarketContract(
       maker_fee: 0,
       taker_fee: 0.02,
       resolution_conditions: raw.description ?? "",
+      closed,
     },
     content_hash: contentHash(headline, "polymarket"),
   };
@@ -234,6 +241,7 @@ type ClobMarket = {
   market_slug?: string;
   end_date_iso?: string;
   active?: boolean;
+  closed?: boolean;
   tokens?: ClobToken[];
   tags?: string[];
 };
@@ -248,12 +256,18 @@ function normaliseClobMarket(raw: ClobMarket): UnifiedEvent | null {
   const noTok = tokens.find((t) => /no/i.test(t.outcome ?? "")) ?? tokens[1];
   const yes = Number(yesTok?.price);
   const no = Number(noTok?.price);
+  const yesPrice = Number.isFinite(yes) ? yes : 0.5;
+  const noPrice = Number.isFinite(no) ? no : 0.5;
   const clobTokenIds = tokens
     .map((t) => String(t.token_id ?? "").trim())
     .filter(Boolean);
   const now = new Date().toISOString();
   const keywords = (raw.tags ?? []).filter(Boolean);
   const category = categoriesForEvent(headline, raw.tags ?? [])[0]!;
+  const settled =
+    (yesPrice >= 0.98 && noPrice <= 0.02) ||
+    (noPrice >= 0.98 && yesPrice <= 0.02);
+  const closed = raw.closed === true || settled;
 
   return {
     id: crypto.randomUUID(),
@@ -277,14 +291,15 @@ function normaliseClobMarket(raw: ClobMarket): UnifiedEvent | null {
       event_slug: raw.market_slug,
       event_title: headline,
       resolution_date: raw.end_date_iso,
-      yes_price: Number.isFinite(yes) ? yes : 0.5,
-      no_price: Number.isFinite(no) ? no : 0.5,
+      yes_price: yesPrice,
+      no_price: noPrice,
       volume_24h: 0,
       liquidity: 0,
       spread: 0,
       maker_fee: 0,
       taker_fee: 0.02,
       resolution_conditions: raw.description ?? "",
+      closed,
     },
     content_hash: contentHash(headline, "polymarket"),
   };

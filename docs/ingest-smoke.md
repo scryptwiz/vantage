@@ -1,6 +1,6 @@
 # Smoke test — Polymarket live + Neon news only
 
-Markets/trades are **not** stored in Neon. Neon holds **news** (+ embeddings) for on-demand intelligence.
+Markets/trades are **not** stored in Neon. Neon holds **news** (+ embeddings) for on-demand intelligence. Analyze also pulls **Wikipedia** background on demand (not stored).
 
 Requires `.env.local`: `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `CRON_SECRET`, `GEMINI_API_KEY`.
 
@@ -32,7 +32,16 @@ curl -s -X POST 'http://localhost:3000/api/ingest/venues?limit=5' \
 
 Expect `"stored": false`.
 
-## 2. News → Neon
+## 2. News → Neon (preferred: one call)
+
+RSS upsert + embed pending rows:
+
+```bash
+curl -s -X POST 'http://localhost:3000/api/ingest/news?limit=24' \
+  -H "Authorization: Bearer $CRON_SECRET"
+```
+
+Or the two-step flow:
 
 ```bash
 curl -s -X POST 'http://localhost:3000/api/ingest/rss' \
@@ -45,12 +54,12 @@ curl -s -X POST 'http://localhost:3000/api/ingest/embed?limit=32' \
 ## 3. Case → trade + intelligence
 
 1. Open a market → Polymarket link + live WS trades  
-2. **Analyze news impact** (embeds market in-memory, searches Neon news — no market row written)
+2. **Analyze news impact** — embeds market, searches Neon news, fetches Wikipedia background, returns stance (`lean_yes` / `lean_no` / `stay_away`)
 
 ## Auth check
 
 ```bash
-curl -s -o /dev/null -w '%{http_code}\n' -X POST http://localhost:3000/api/ingest/rss
+curl -s -o /dev/null -w '%{http_code}\n' -X POST http://localhost:3000/api/ingest/news
 ```
 
 Should print `401`.

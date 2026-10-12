@@ -7,6 +7,7 @@ import { LiveTradesPanel } from "@/components/intelligence/live-trades-panel";
 import { PriceCards } from "@/components/intelligence/price-cards";
 import { categoryLabel } from "@/lib/classify-category";
 import { getMarketCaseById } from "@/lib/intel-live";
+import { resolveOutcomeLabels } from "@/lib/outcome-labels";
 
 async function TradeCase({
   conditionId,
@@ -18,6 +19,12 @@ async function TradeCase({
   const item = await getMarketCaseById(conditionId, { eventSlug });
   if (!item) notFound();
 
+  const outcomeLabels = resolveOutcomeLabels({
+    headline: item.headline,
+    eventTitle: item.event_title,
+    groupItemTitle: item.group_item_title,
+  });
+
   return (
     <div className="flex flex-col">
       <div className="border-b border-border px-4 py-5 md:px-6">
@@ -28,10 +35,15 @@ async function TradeCase({
           ← Markets
         </Link>
 
-        <div className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
           <p className="font-mono text-[11px] uppercase tracking-wide text-signal">
             {item.venue ?? "polymarket"} · {categoryLabel(item.category)}
           </p>
+          {item.closed ? (
+            <span className="border border-border bg-muted/50 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
+              Trade closed
+            </span>
+          ) : null}
         </div>
 
         {item.event_title && item.event_title !== item.headline ? (
@@ -60,6 +72,8 @@ async function TradeCase({
           noPrice={item.no_price}
           tokenIds={item.clob_token_ids}
           href={item.polymarket_url}
+          yesLabel={outcomeLabels.yesLabel}
+          noLabel={outcomeLabels.noLabel}
         />
 
         <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -84,19 +98,28 @@ async function TradeCase({
         </div>
       </div>
 
-      <LiveTradesPanel
-        key={item.clob_token_ids.join("|") || item.id}
-        tokenIds={item.clob_token_ids}
-      />
+      {!item.closed ? (
+        <LiveTradesPanel
+          key={item.clob_token_ids.join("|") || item.id}
+          tokenIds={item.clob_token_ids}
+        />
+      ) : null}
 
-      <section className="px-4 py-6 md:px-6">
-        <h2 className="font-mono text-[11px] uppercase tracking-wide text-muted-foreground">
-          Intelligence
-        </h2>
-        <div className="mt-5">
-          <CaseAnalyzeButton marketId={item.id} />
-        </div>
-      </section>
+      {!item.closed ? (
+        <section className="px-4 py-6 md:px-6">
+          <h2 className="font-mono text-[11px] uppercase tracking-wide text-muted-foreground">
+            Intelligence
+          </h2>
+          <div className="mt-5">
+            <CaseAnalyzeButton
+              marketId={item.id}
+              eventSlug={item.event_slug}
+              yesLabel={outcomeLabels.yesLabel}
+              noLabel={outcomeLabels.noLabel}
+            />
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }
