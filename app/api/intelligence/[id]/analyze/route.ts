@@ -13,16 +13,13 @@ import { resolveOutcomeLabels } from "@/lib/outcome-labels";
 import { scoreMarketVerdict } from "@/lib/verdict-scorer";
 
 export const runtime = "nodejs";
-export const maxDuration = 120;
+/** Vercel Pro/Fluid: keep under gateway; Hobby is ~10s and will still 504. */
+export const maxDuration = 60;
 
 const SIMILARITY_FLOOR = 0.28;
-const TOP_K_PER_QUERY = 4;
-const MAX_CANDIDATES = 6;
-const IMPACT_PACE_MS = 1200;
-
-function sleep(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
+const TOP_K_PER_QUERY = 3;
+const MAX_CANDIDATES = 4;
+const IMPACT_CONCURRENCY = 2;
 
 type NewsHit = {
   id: string;
@@ -133,10 +130,12 @@ export async function POST(
       whenDays: plan.recency_days,
     });
 
+    const neonBatches = await Promise.all(
+      queries.slice(0, 3).map((q) => searchNeonByQuery(q, cutoff, TOP_K_PER_QUERY))
+    );
     const neonHits: NewsHit[] = [];
     const seenNeon = new Set<string>();
-    for (const q of queries.slice(0, 3)) {
-      const batch = await searchNeonByQuery(q, cutoff, TOP_K_PER_QUERY);
+    for (const batch of neonBatches) {
       for (const hit of batch) {
         if (hit.similarity < SIMILARITY_FLOOR) continue;
         if (seenNeon.has(hit.id)) continue;
@@ -172,8 +171,13 @@ export async function POST(
       .sort((a, b) => b.similarity - a.similarity)
       .slice(0, MAX_CANDIDATES);
 
-    let scored = 0;
-    const impacts: Array<{
+    const outcomeLabels = resolveOutcomeLabels({
+      headline: market.headline,
+      eventTitle: meta?.event_title ?? null,
+      groupItemTitle: meta?.group_item_title ?? null,
+    });
+
+    type ImpactRow = {
       direction: string;
       confidence: number;
       reason: string;
@@ -183,17 +187,12 @@ export async function POST(
       news_headline: string;
       news_url: string | null;
       news_platform: string;
-    }> = [];
+    };
 
-    const outcomeLabels = resolveOutcomeLabels({
-      headline: market.headline,
-      eventTitle: meta?.event_title ?? null,
-      groupItemTitle: meta?.group_item_title ?? null,
-    });
+    const impacts: ImpactRow[] = [];
+    let scored = 0;
 
-    for (let i = 0; i < candidates.length; i++) {
-      const news = candidates[i]!;
-      if (i > 0) await sleep(IMPACT_PACE_MS);
+    async function scoreOne(news: NewsHit): Promise<ImpactRow | null> {
       const impact = await scoreNewsImpact({
         marketHeadline: market.headline,
         marketRules,
@@ -206,9 +205,8 @@ export async function POST(
         newsPublishedAt: news.published_at ?? null,
       });
       scored += 1;
-      if (!impact.relevant) continue;
-
-      impacts.push({
+      if (!impact.relevant) return null;
+      return {
         direction: impact.direction,
         confidence: impact.confidence,
         reason: impact.reason,
@@ -218,7 +216,15 @@ export async function POST(
         news_headline: news.headline,
         news_url: news.news_url,
         news_platform: news.news_platform,
-      });
+      };
+    }
+
+    for (let i = 0; i < candidates.length; i += IMPACT_CONCURRENCY) {
+      const chunk = candidates.slice(i, i + IMPACT_CONCURRENCY);
+      const rows = await Promise.all(chunk.map(scoreOne));
+      for (const row of rows) {
+        if (row) impacts.push(row);
+      }
     }
 
     const background = await wikiPromise;

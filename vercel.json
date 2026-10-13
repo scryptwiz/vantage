@@ -1,0 +1,7 @@
+{
+  "functions": {
+    "app/api/intelligence/[id]/analyze/route.ts": {
+      "maxDuration": 60
+    }
+  }
+}

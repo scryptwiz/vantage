@@ -89,7 +89,8 @@ export function CaseAnalyzeButton({
         `/api/intelligence/${encodeURIComponent(marketId)}/analyze${qs}`,
         { method: "POST" }
       );
-      const data = (await res.json()) as {
+      const raw = await res.text();
+      let data: {
         ok?: boolean;
         linked?: number;
         scored?: number;
@@ -99,9 +100,26 @@ export function CaseAnalyzeButton({
         background?: WikiBackground[];
         verdict?: MarketVerdict;
         plan?: EvidencePlanResult;
-      };
+      } = {};
+      try {
+        data = raw ? (JSON.parse(raw) as typeof data) : {};
+      } catch {
+        if (res.status === 504 || res.status === 408) {
+          setMessage(
+            "Analyze timed out on the host (504). Redeploy the faster path, or use a plan with ≥60s serverless duration."
+          );
+          return;
+        }
+        setMessage(`Analyze failed (${res.status || "network"})`);
+        return;
+      }
       if (!res.ok || !data.ok) {
-        setMessage(data.error ?? "Analyze failed");
+        setMessage(
+          data.error ??
+            (res.status === 504
+              ? "Analyze timed out on the host (504)."
+              : "Analyze failed")
+        );
         return;
       }
       setImpacts(Array.isArray(data.impacts) ? data.impacts : []);

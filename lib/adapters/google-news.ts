@@ -124,18 +124,18 @@ export async function searchGoogleNewsQueries(
   const seen = new Set<string>();
   const out: LiveNewsItem[] = [];
 
-  for (const q of queries) {
-    if (out.length >= maxTotal) break;
-    const batch = await searchGoogleNews(q, {
-      limit: perQuery,
-      whenDays: opts?.whenDays,
-    });
+  const batches = await Promise.all(
+    queries.slice(0, 4).map((q) =>
+      searchGoogleNews(q, { limit: perQuery, whenDays: opts?.whenDays })
+    )
+  );
+  for (const batch of batches) {
     for (const item of batch) {
       const key = item.headline.toLowerCase();
       if (seen.has(key)) continue;
       seen.add(key);
       out.push(item);
-      if (out.length >= maxTotal) break;
+      if (out.length >= maxTotal) return out;
     }
   }
 
