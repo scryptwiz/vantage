@@ -86,16 +86,18 @@ export async function POST(
     }
 
     const meta = market.market_meta;
+    const marketHeadline = market.headline;
     const marketRules = market.body_text ?? market.summary;
+    const marketCategory = market.sector?.[0] ?? null;
     const asOf = new Date();
     const asOfDate = asOf.toISOString().slice(0, 10);
 
     const plan = await planMarketEvidence({
-      marketHeadline: market.headline,
+      marketHeadline,
       eventTitle: meta?.event_title ?? null,
       groupItemTitle: meta?.group_item_title ?? null,
       marketRules,
-      category: market.sector?.[0] ?? null,
+      category: marketCategory,
       asOfDate,
       resolutionDate: meta?.resolution_date ?? null,
     });
@@ -104,7 +106,7 @@ export async function POST(
       plan.news_queries.length > 0
         ? plan.news_queries
         : [
-            [meta?.event_title, market.headline].filter(Boolean).join(" "),
+            [meta?.event_title, marketHeadline].filter(Boolean).join(" "),
           ].filter((q) => q.trim().length >= 3);
     const queries = sanitizeNewsQueries(rawQueries, asOf);
 
@@ -118,7 +120,7 @@ export async function POST(
             limit: 2,
           })
         : fetchWikipediaContext({
-            headline: market.headline,
+            headline: marketHeadline,
             eventTitle: meta?.event_title ?? null,
             groupItemTitle: meta?.group_item_title ?? null,
             description: marketRules,
@@ -172,7 +174,7 @@ export async function POST(
       .slice(0, MAX_CANDIDATES);
 
     const outcomeLabels = resolveOutcomeLabels({
-      headline: market.headline,
+      headline: marketHeadline,
       eventTitle: meta?.event_title ?? null,
       groupItemTitle: meta?.group_item_title ?? null,
     });
@@ -194,7 +196,7 @@ export async function POST(
 
     async function scoreOne(news: NewsHit): Promise<ImpactRow | null> {
       const impact = await scoreNewsImpact({
-        marketHeadline: market.headline,
+        marketHeadline,
         marketRules,
         newsHeadline: news.headline,
         newsSummary: news.summary,
@@ -230,7 +232,7 @@ export async function POST(
     const background = await wikiPromise;
 
     const verdictResult = await scoreMarketVerdict({
-      marketHeadline: market.headline,
+      marketHeadline,
       marketRules,
       yesPrice: meta?.yes_price ?? null,
       noPrice: meta?.no_price ?? null,
