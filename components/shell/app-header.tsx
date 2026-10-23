@@ -1,8 +1,22 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { MarketSearch } from "@/components/shell/market-search";
 import { TapeStrip } from "@/components/shell/tape-strip";
 import { TerminalNav } from "@/components/shell/terminal-nav";
+import { Input } from "@/components/ui/input";
 import type { TapeItem } from "@/types/market";
+
+function SearchFallback() {
+  return (
+    <Input
+      type="search"
+      placeholder="Search Polymarket"
+      aria-label="Search Polymarket markets"
+      className="h-8 w-40 border-border bg-muted/40 text-xs md:w-56"
+      disabled
+    />
+  );
+}
 
 export function AppHeader({ tape }: { tape: TapeItem[] }) {
   return (
@@ -20,7 +34,9 @@ export function AppHeader({ tape }: { tape: TapeItem[] }) {
         <TapeStrip items={tape} />
 
         <div className="ml-auto flex items-center gap-3">
-          <MarketSearch />
+          <Suspense fallback={<SearchFallback />}>
+            <MarketSearch />
+          </Suspense>
           <div className="hidden items-center gap-2 font-mono text-[11px] text-muted-foreground sm:flex">
             <span
               className="size-1.5 animate-pulse rounded-full bg-up shadow-[0_0_8px_var(--up)]"

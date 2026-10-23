@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { Clock } from "lucide-react";
 import { categoryLabel } from "@/lib/classify-category";
-import { formatMarketDateShort } from "@/lib/format-market-time";
+import { formatEndsIn } from "@/lib/format-market-time";
 import type { LiveMarketCase, MarketEventGroup } from "@/lib/intel-live";
 import { cn } from "@/lib/utils";
 
@@ -26,13 +27,24 @@ function marketHref(item: LiveMarketCase, eventSlug?: string | null): string {
   return `${base}?event=${encodeURIComponent(slug)}`;
 }
 
-function windowLine(item: LiveMarketCase): string | null {
-  const start = formatMarketDateShort(item.start_at);
-  const end = formatMarketDateShort(item.end_at);
-  if (start && end) return `${start} → ${end}`;
-  if (start) return `From ${start}`;
-  if (end) return `Ends ${end}`;
-  return null;
+function endsInLine(item: LiveMarketCase): string | null {
+  return formatEndsIn(item.end_at);
+}
+
+function EndsInCell({ label }: { label: string | null }) {
+  if (!label) {
+    return (
+      <p className="hidden truncate font-mono text-[10px] text-muted-foreground md:block">
+        —
+      </p>
+    );
+  }
+  return (
+    <p className="flex items-center gap-1 truncate text-[11px] text-muted-foreground md:font-mono md:text-[10px]">
+      <Clock className="size-3 shrink-0 opacity-70" aria-hidden />
+      <span className="truncate">{label}</span>
+    </p>
+  );
 }
 
 const COL =
@@ -46,7 +58,7 @@ function SubMarketRow({
   eventSlug?: string | null;
 }) {
   const label = item.group_item_title || item.headline;
-  const window = windowLine(item);
+  const ends = endsInLine(item);
   return (
     <Link
       href={marketHref(item, eventSlug)}
@@ -57,16 +69,16 @@ function SubMarketRow({
     >
       <div className="min-w-0">
         <p className="truncate text-sm tracking-tight text-foreground">{label}</p>
-        {window ? (
-          <p className="mt-0.5 font-mono text-[10px] text-muted-foreground md:hidden">
-            {window}
-          </p>
+        {ends ? (
+          <div className="mt-0.5 md:hidden">
+            <EndsInCell label={ends} />
+          </div>
         ) : null}
       </div>
       <p className="hidden md:block" aria-hidden />
-      <p className="hidden truncate font-mono text-[10px] tabular-nums text-muted-foreground md:block">
-        {window ?? "—"}
-      </p>
+      <div className="hidden md:block">
+        <EndsInCell label={ends} />
+      </div>
       <p className="font-mono text-sm tabular-nums text-up md:text-right">
         <span className="mr-2 text-[10px] uppercase text-muted-foreground md:hidden">
           Yes
@@ -96,7 +108,7 @@ function EventGroup({ group }: { group: MarketEventGroup }) {
 
   if (!multi) {
     const only = markets[0]!;
-    const window = windowLine(only);
+    const ends = endsInLine(only);
     return (
       <li className="border-b border-border">
         <Link
@@ -110,18 +122,18 @@ function EventGroup({ group }: { group: MarketEventGroup }) {
             <p className="truncate text-sm font-medium tracking-tight">
               {group.event_title}
             </p>
-            {window ? (
-              <p className="mt-0.5 font-mono text-[10px] text-muted-foreground md:hidden">
-                {window}
-              </p>
+            {ends ? (
+              <div className="mt-0.5 md:hidden">
+                <EndsInCell label={ends} />
+              </div>
             ) : null}
           </div>
           <p className="hidden font-mono text-[11px] uppercase tracking-wide text-muted-foreground md:block">
             {categoryLabel(group.category)}
           </p>
-          <p className="hidden truncate font-mono text-[10px] tabular-nums text-muted-foreground md:block">
-            {window ?? "—"}
-          </p>
+          <div className="hidden md:block">
+            <EndsInCell label={ends} />
+          </div>
           <p className="font-mono text-sm tabular-nums text-up md:text-right">
             {pct(only.yes_price)}
           </p>
@@ -139,7 +151,7 @@ function EventGroup({ group }: { group: MarketEventGroup }) {
     );
   }
 
-  const firstWindow = windowLine(markets[0]!);
+  const firstEnds = endsInLine(markets[0]!);
 
   return (
     <li className="border-b border-border">
@@ -160,15 +172,20 @@ function EventGroup({ group }: { group: MarketEventGroup }) {
           </p>
           <p className="mt-0.5 font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
             {markets.length} outcomes
-            {firstWindow ? ` · ${firstWindow}` : ""}
+            {firstEnds ? (
+              <span className="normal-case tracking-normal">
+                {" "}
+                · {firstEnds}
+              </span>
+            ) : null}
           </p>
         </div>
         <p className="hidden font-mono text-[11px] uppercase tracking-wide text-muted-foreground md:block">
           {categoryLabel(group.category)}
         </p>
-        <p className="hidden truncate font-mono text-[10px] tabular-nums text-muted-foreground md:block">
-          {firstWindow ?? "—"}
-        </p>
+        <div className="hidden md:block">
+          <EndsInCell label={firstEnds} />
+        </div>
         <p className="hidden md:block" />
         <p className="hidden md:block" />
         <p className="font-mono text-xs tabular-nums text-muted-foreground md:text-right">
@@ -245,7 +262,7 @@ export function IntelFeed({
       >
         <span>Event / outcome</span>
         <span>Category</span>
-        <span>Window</span>
+        <span>Ends</span>
         <span className="text-right">Yes</span>
         <span className="text-right">No</span>
         <span className="text-right">Vol 24h</span>

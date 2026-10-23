@@ -2,7 +2,14 @@ import Link from "next/link";
 import { CATEGORY_LABELS, MARKET_CATEGORIES } from "@/lib/classify-category";
 import { cn } from "@/lib/utils";
 
-export function IntelFilters({ category }: { category: string }) {
+export function IntelFilters({
+  category,
+  searchActive = false,
+}: {
+  category: string;
+  /** When true, no category chip looks selected (search replaced the list). */
+  searchActive?: boolean;
+}) {
   return (
     <nav
       aria-label="Market categories"
@@ -14,7 +21,7 @@ export function IntelFilters({ category }: { category: string }) {
           scroll={false}
           className={cn(
             "shrink-0 px-2.5 py-1 font-mono text-[11px] uppercase tracking-wide transition-colors",
-            category === "all"
+            !searchActive && category === "all"
               ? "bg-ink text-paper"
               : "text-muted-foreground hover:bg-muted hover:text-foreground"
           )}
@@ -22,7 +29,7 @@ export function IntelFilters({ category }: { category: string }) {
           All
         </Link>
         {MARKET_CATEGORIES.map((cat) => {
-          const active = category === cat;
+          const active = !searchActive && category === cat;
           return (
             <Link
               key={cat}

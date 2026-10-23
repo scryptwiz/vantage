@@ -2,6 +2,7 @@ import { cache, Suspense } from "react";
 import { IntelFilters } from "@/components/intelligence/intel-filters";
 import { MarketsInfinite } from "@/components/intelligence/markets-infinite";
 import { MarketsSkeleton } from "@/components/intelligence/markets-skeleton";
+import { SearchMarketsInfinite } from "@/components/intelligence/search-markets-infinite";
 import {
   MARKET_CATEGORIES,
   type MarketCategory,
@@ -78,36 +79,59 @@ async function MarketsResults({
 export default async function MarketsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ category?: string }>;
+  searchParams: Promise<{ category?: string; q?: string }>;
 }) {
   const params = await searchParams;
+  const q = (params.q ?? "").trim();
+  const searching = q.length >= 1;
   const category = parseCategory(params.category);
 
   return (
     <div className="flex flex-col">
       <div className="border-b border-border px-4 py-4 md:px-6">
         <div className="flex items-baseline justify-between gap-3">
-          <h1 className="text-lg font-semibold tracking-tight">Markets</h1>
-          <Suspense
-            fallback={
-              <p
-                className="min-w-40 font-mono text-xs text-transparent"
-                aria-hidden
-              >
-                0 events · 0 outcomes
-              </p>
-            }
-          >
-            <MarketsMeta category={category} />
-          </Suspense>
+          <h1 className="text-lg font-semibold tracking-tight">
+            {searching ? (
+              <>
+                Search{" "}
+                <span className="font-normal text-muted-foreground">
+                  “{q}”
+                </span>
+              </>
+            ) : (
+              "Markets"
+            )}
+          </h1>
+          {searching ? (
+            <p className="min-w-40 font-mono text-xs text-muted-foreground">
+              Open markets · Polymarket
+            </p>
+          ) : (
+            <Suspense
+              fallback={
+                <p
+                  className="min-w-40 font-mono text-xs text-transparent"
+                  aria-hidden
+                >
+                  0 events · 0 outcomes
+                </p>
+              }
+            >
+              <MarketsMeta category={category} />
+            </Suspense>
+          )}
         </div>
         <div className="mt-3">
-          <IntelFilters category={category} />
+          <IntelFilters category={category} searchActive={searching} />
         </div>
       </div>
-      <Suspense fallback={<MarketsSkeleton />}>
-        <MarketsResults category={category} />
-      </Suspense>
+      {searching ? (
+        <SearchMarketsInfinite key={q} query={q} />
+      ) : (
+        <Suspense fallback={<MarketsSkeleton />}>
+          <MarketsResults category={category} />
+        </Suspense>
+      )}
     </div>
   );
 }
