@@ -3,6 +3,7 @@ import {
   categoriesForEvent,
   type MarketCategory,
 } from "@/lib/classify-category";
+import { normalizeMarketEndIso } from "@/lib/format-market-time";
 import { contentHash } from "@/lib/hash";
 import type { LiveMarketCase, MarketEventGroup } from "@/lib/intel-live";
 import type { UnifiedEvent } from "@/types/unified-event";
@@ -164,7 +165,7 @@ export function normalisePolymarketContract(
       event_title: eventTitle,
       group_item_title: groupItem ?? undefined,
       start_date: startRaw ? new Date(startRaw).toISOString() : undefined,
-      resolution_date: endRaw ? new Date(endRaw).toISOString() : undefined,
+      resolution_date: normalizeMarketEndIso(endRaw),
       yes_price: yes,
       no_price: no,
       volume_24h: Number(raw.volume24hr ?? raw.volumeNum ?? 0) || 0,
@@ -297,9 +298,7 @@ function normaliseClobMarket(raw: ClobMarket): UnifiedEvent | null {
       event_slug: raw.market_slug,
       event_title: headline,
       start_date: undefined,
-      resolution_date: raw.end_date_iso
-        ? new Date(raw.end_date_iso).toISOString()
-        : undefined,
+      resolution_date: normalizeMarketEndIso(raw.end_date_iso),
       yes_price: yesPrice,
       no_price: noPrice,
       volume_24h: 0,
