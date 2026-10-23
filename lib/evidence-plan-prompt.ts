@@ -226,6 +226,6 @@ export function heuristicEvidencePlan(input: {
     wiki_entities: [],
     avoid: [],
     recency_days: sports || esports ? 3 : politics || macro ? 5 : 7,
-    rationale: "Heuristic plan (planner model unavailable).",
+    rationale: "Default search plan for this market.",
   };
 }

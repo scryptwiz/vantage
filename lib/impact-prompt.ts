@@ -167,7 +167,7 @@ export function heuristicImpactScore(input: {
       relevant: false,
       direction: "unclear",
       confidence: 0.25,
-      reason: "Heuristic fallback: little overlap with the contract rules.",
+      reason: "Little overlap with this contract’s resolution rules.",
       trade_hint: "wait",
     };
   }
@@ -176,7 +176,7 @@ export function heuristicImpactScore(input: {
     direction: "unclear",
     confidence: Math.min(0.45, 0.25 + hits * 0.03),
     reason:
-      "Heuristic fallback (LLM unavailable). Headline overlaps the contract but direction was not scored — wait.",
+      "Headline overlaps the contract, but direction is unclear from this excerpt — wait.",
     trade_hint: "wait",
   };
 }

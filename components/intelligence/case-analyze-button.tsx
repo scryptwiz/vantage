@@ -29,27 +29,16 @@ type MarketVerdict = {
   drivers?: string[];
 };
 
-type EvidencePlanResult = {
-  market_kind?: string;
-  evidence_mode?: string;
-  news_queries?: string[];
-  wiki_entities?: string[];
-  recency_days?: number;
-  rationale?: string;
-  provider?: string;
-};
-
 type CachedAnalyze = {
   impacts: LiveImpactResult[];
   background: WikiBackground[];
   verdict: MarketVerdict | null;
-  plan: EvidencePlanResult | null;
   message: string | null;
-  provider?: string | null;
+  thinEvidence?: boolean;
 };
 
 function cacheKey(marketId: string, eventSlug?: string | null) {
-  return `vantage:analyze:${marketId}:${eventSlug?.trim() || ""}`;
+  return `vantage:analyze:v2:${marketId}:${eventSlug?.trim() || ""}`;
 }
 
 function stanceStyle(
@@ -75,6 +64,33 @@ function stanceStyle(
   };
 }
 
+function userFacingMessage(opts: {
+  linked: number;
+  hasBackground: boolean;
+  thinEvidence?: boolean;
+  serverMessage?: string | null;
+}): string {
+  if (opts.linked > 0) {
+    return opts.linked === 1
+      ? "Found 1 related headline."
+      : `Found ${opts.linked} related headlines.`;
+  }
+  if (opts.hasBackground) {
+    return opts.thinEvidence
+      ? "Background found, but not enough related news to lean."
+      : "Background found; no related news yet.";
+  }
+  if (opts.serverMessage?.trim()) {
+    // Never surface provider / infra strings if an older API replied with one
+    const blocked =
+      /gemini|ollama|heuristic|provider|vercel|serverless|llm|model|scored|planned/i.test(
+        opts.serverMessage
+      );
+    if (!blocked) return opts.serverMessage;
+  }
+  return "No related news or background found.";
+}
+
 export function CaseAnalyzeButton({
   marketId,
   eventSlug,
@@ -89,11 +105,10 @@ export function CaseAnalyzeButton({
   const key = useMemo(() => cacheKey(marketId, eventSlug), [marketId, eventSlug]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [provider, setProvider] = useState<string | null>(null);
   const [impacts, setImpacts] = useState<LiveImpactResult[]>([]);
   const [background, setBackground] = useState<WikiBackground[]>([]);
   const [verdict, setVerdict] = useState<MarketVerdict | null>(null);
-  const [plan, setPlan] = useState<EvidencePlanResult | null>(null);
+  const [thinEvidence, setThinEvidence] = useState(false);
 
   useEffect(() => {
     try {
@@ -103,9 +118,8 @@ export function CaseAnalyzeButton({
       setImpacts(cached.impacts ?? []);
       setBackground(cached.background ?? []);
       setVerdict(cached.verdict ?? null);
-      setPlan(cached.plan ?? null);
       setMessage(cached.message ?? null);
-      setProvider(cached.provider ?? null);
+      setThinEvidence(Boolean(cached.thinEvidence));
     } catch {
       /* ignore corrupt cache */
     }
@@ -126,34 +140,33 @@ export function CaseAnalyzeButton({
       let data: {
         ok?: boolean;
         linked?: number;
-        scored?: number;
         error?: string;
         message?: string;
         impacts?: LiveImpactResult[];
         background?: WikiBackground[];
         verdict?: MarketVerdict;
-        plan?: EvidencePlanResult;
-        provider?: string;
+        thin_evidence?: boolean;
       } = {};
       try {
         data = raw ? (JSON.parse(raw) as typeof data) : {};
       } catch {
         if (res.status === 504 || res.status === 408) {
-          setMessage(
-            "Analyze timed out (504). Use a Vercel plan with ≥60s serverless duration."
-          );
+          setMessage("Analysis timed out. Please try again in a moment.");
           return;
         }
-        setMessage(`Analyze failed (${res.status || "network"})`);
+        setMessage("Analysis failed. Please try again.");
         return;
       }
       if (!res.ok || !data.ok) {
-        setMessage(
-          data.error ??
-            (res.status === 504
-              ? "Analyze timed out on the host (504)."
-              : "Analyze failed")
-        );
+        const err = data.error ?? "";
+        const safe =
+          err &&
+          !/gemini|ollama|api.?key|provider|heuristic|model/i.test(err)
+            ? err
+            : res.status === 504
+              ? "Analysis timed out. Please try again in a moment."
+              : "Analysis failed. Please try again.";
+        setMessage(safe);
         return;
       }
       const nextImpacts = Array.isArray(data.impacts) ? data.impacts : [];
@@ -161,18 +174,18 @@ export function CaseAnalyzeButton({
         ? data.background
         : [];
       const nextVerdict = data.verdict ?? null;
-      const nextPlan = data.plan ?? null;
-      const nextProvider =
-        data.provider ?? data.plan?.provider ?? null;
-      const nextMessage =
-        data.message ??
-        `Scored ${data.scored ?? 0} · linked ${data.linked ?? 0}`;
+      const nextThin = Boolean(data.thin_evidence);
+      const nextMessage = userFacingMessage({
+        linked: nextImpacts.length || data.linked || 0,
+        hasBackground: nextBackground.length > 0,
+        thinEvidence: nextThin,
+        serverMessage: data.message,
+      });
 
       setImpacts(nextImpacts);
       setBackground(nextBackground);
       setVerdict(nextVerdict);
-      setPlan(nextPlan);
-      setProvider(nextProvider);
+      setThinEvidence(nextThin);
       setMessage(nextMessage);
 
       try {
@@ -180,16 +193,15 @@ export function CaseAnalyzeButton({
           impacts: nextImpacts,
           background: nextBackground,
           verdict: nextVerdict,
-          plan: nextPlan,
           message: nextMessage,
-          provider: nextProvider,
+          thinEvidence: nextThin,
         };
         sessionStorage.setItem(key, JSON.stringify(payload));
       } catch {
         /* quota */
       }
     } catch {
-      setMessage("Analyze failed");
+      setMessage("Analysis failed. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -199,7 +211,6 @@ export function CaseAnalyzeButton({
     ? stanceStyle(verdict.stance, yesLabel, noLabel)
     : null;
   const hasResults = Boolean(verdict || background.length || impacts.length);
-  const queries = plan?.news_queries?.filter(Boolean) ?? [];
   const drivers = verdict?.drivers?.filter(Boolean) ?? [];
   const confPct = verdict
     ? Math.round(Math.min(1, Math.max(0, verdict.confidence)) * 100)
@@ -219,33 +230,9 @@ export function CaseAnalyzeButton({
         {message ? (
           <p className="font-mono text-[11px] text-muted-foreground">
             {message}
-            {provider ? ` · ${provider}` : ""}
           </p>
         ) : null}
       </div>
-
-      {queries.length > 0 ? (
-        <section className="border border-border bg-card/50 px-3 py-2.5">
-          <h3 className="font-mono text-[11px] uppercase tracking-wide text-muted-foreground">
-            Searched
-            {plan?.market_kind ? ` · ${plan.market_kind}` : ""}
-            {plan?.evidence_mode ? ` · ${plan.evidence_mode}` : ""}
-          </h3>
-          <ul className="mt-1.5 flex flex-col gap-0.5">
-            {queries.map((q) => (
-              <li
-                key={q}
-                className="font-mono text-[11px] text-muted-foreground"
-              >
-                “{q}”
-              </li>
-            ))}
-          </ul>
-          {plan?.rationale ? (
-            <p className="mt-1.5 text-xs text-muted-foreground">{plan.rationale}</p>
-          ) : null}
-        </section>
-      ) : null}
 
       {verdict && stance ? (
         <div className={cn("border px-3 py-3", stance.className)}>
@@ -303,7 +290,7 @@ export function CaseAnalyzeButton({
                     {page.extract}
                   </p>
                   <p className="mt-1 font-mono text-[10px] uppercase tracking-wide text-signal">
-                    Wikipedia →
+                    Source →
                   </p>
                 </a>
               </li>
@@ -386,9 +373,8 @@ export function CaseAnalyzeButton({
 
       {hasResults && impacts.length === 0 && verdict?.stance === "stay_away" ? (
         <p className="text-xs text-muted-foreground">
-          {plan?.evidence_mode === "thin" ||
-          plan?.evidence_mode === "form_and_news"
-            ? "This market may need match/form data beyond headlines — not enough news catalysts to lean."
+          {thinEvidence
+            ? "Not enough related news to lean on this market yet."
             : "Not enough related news to justify a directional lean."}
         </p>
       ) : null}

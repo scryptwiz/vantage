@@ -195,7 +195,6 @@ export async function POST(
     };
 
     const impacts: ImpactRow[] = [];
-    let scored = 0;
 
     async function scoreOne(news: NewsHit): Promise<ImpactRow | null> {
       const impact = await scoreNewsImpact({
@@ -209,7 +208,6 @@ export async function POST(
         asOfDate,
         newsPublishedAt: news.published_at ?? null,
       });
-      scored += 1;
       if (!impact.relevant) return null;
       return {
         direction: impact.direction,
@@ -261,42 +259,38 @@ export async function POST(
       drivers: verdictResult.drivers ?? [],
     };
 
-    const planOut = {
-      market_kind: plan.market_kind,
-      evidence_mode: plan.evidence_mode,
-      news_queries: queries,
-      wiki_entities: plan.wiki_entities,
-      recency_days: plan.recency_days,
-      rationale: plan.rationale,
-      provider: plan.provider,
-    };
+    const thinEvidence =
+      plan.evidence_mode === "thin" || plan.evidence_mode === "form_and_news";
 
     let message: string;
     if (candidates.length === 0 && background.length === 0) {
-      message = "No related news or background found for planned queries.";
+      message = "No related news or background found.";
     } else if (candidates.length === 0) {
-      message =
-        plan.evidence_mode === "thin" || plan.evidence_mode === "form_and_news"
-          ? "Background found; little usable news — form/match data may be needed."
-          : "Background found; no related news for planned queries.";
+      message = thinEvidence
+        ? "Background found, but not enough related news to lean."
+        : "Background found; no related news yet.";
     } else {
-      message = `Planned ${queries.length} queries · scored ${scored} · linked ${impacts.length} · ${verdict.stance}`;
+      message =
+        impacts.length === 1
+          ? "Found 1 related headline."
+          : `Found ${impacts.length} related headlines.`;
     }
 
+    // Keep response user-facing — no provider / planner / query internals.
     return Response.json({
       ok: true,
-      scored,
       linked: impacts.length,
       impacts,
       background,
       verdict,
-      plan: planOut,
-      provider: verdictResult.provider,
+      thin_evidence: thinEvidence,
       message,
     });
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Analyze failed";
-    return Response.json({ ok: false, error: message }, { status: 500 });
+    console.error("[analyze]", error);
+    return Response.json(
+      { ok: false, error: "Analysis failed. Please try again." },
+      { status: 500 }
+    );
   }
 }
