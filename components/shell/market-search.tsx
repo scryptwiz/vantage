@@ -1,68 +1,96 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { Input } from "@/components/ui/input";
 
+const DEBOUNCE_MS = 450;
+
 /**
- * Drives list replacement on /intelligence via ?q= — no dropdown.
- * Debounced URL updates; clear restores the category feed.
+ * Drives list replacement on /intelligence via ?q=.
+ * Local input is source of truth while typing; URL updates are debounced
+ * so fast keystrokes are never wiped by a stale router sync.
  */
 export function MarketSearch() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const urlQ = searchParams.get("q") ?? "";
+
   const [query, setQuery] = useState(urlQ);
   const [pending, startTransition] = useTransition();
 
+  const dirtyRef = useRef(false);
+  const lastPushedRef = useRef(urlQ.trim());
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Mirror URL → input only for external navigation (back, Clear, category).
   useEffect(() => {
-    setQuery(urlQ);
+    const next = urlQ;
+    if (dirtyRef.current) {
+      // Still typing — ignore URL echo until our debounce catches up
+      if (next.trim() === lastPushedRef.current) {
+        dirtyRef.current = false;
+      }
+      return;
+    }
+    setQuery(next);
+    lastPushedRef.current = next.trim();
   }, [urlQ]);
 
-  useEffect(() => {
-    if (!pathname.startsWith("/intelligence")) return;
+  function pushQuery(trimmed: string) {
+    lastPushedRef.current = trimmed;
+    dirtyRef.current = false;
 
-    const trimmed = query.trim();
-    const onBoard = pathname === "/intelligence";
-    const current = onBoard ? (searchParams.get("q") ?? "").trim() : "";
-    if (onBoard && trimmed === current) return;
-
-    const timer = window.setTimeout(() => {
-      if (trimmed.length >= 1) {
-        startTransition(() => {
-          router.push(`/intelligence?q=${encodeURIComponent(trimmed)}`, {
-            scroll: false,
-          });
-        });
-        return;
-      }
-      // Cleared while on board — restore default feed
-      if (onBoard && current) {
-        startTransition(() => {
-          router.replace("/intelligence", { scroll: false });
-        });
-      }
-    }, 320);
-
-    return () => window.clearTimeout(timer);
-  }, [query, pathname, router, searchParams]);
-
-  function clear() {
-    setQuery("");
-    if (pathname !== "/intelligence") {
+    if (trimmed.length >= 1) {
       startTransition(() => {
-        router.push("/intelligence");
+        router.push(`/intelligence?q=${encodeURIComponent(trimmed)}`, {
+          scroll: false,
+        });
       });
       return;
     }
-    const next = new URLSearchParams(searchParams.toString());
-    next.delete("q");
-    const qs = next.toString();
-    startTransition(() => {
-      router.replace(qs ? `/intelligence?${qs}` : "/intelligence", {
-        scroll: false,
+
+    if (pathname === "/intelligence" && (searchParams.get("q") ?? "").trim()) {
+      startTransition(() => {
+        router.replace("/intelligence", { scroll: false });
       });
+    }
+  }
+
+  function schedulePush(value: string) {
+    if (debounceRef.current != null) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      debounceRef.current = null;
+      if (!pathname.startsWith("/intelligence")) return;
+      const trimmed = value.trim();
+      const onBoard = pathname === "/intelligence";
+      const current = onBoard ? (searchParams.get("q") ?? "").trim() : "";
+      if (onBoard && trimmed === current) {
+        dirtyRef.current = false;
+        lastPushedRef.current = trimmed;
+        return;
+      }
+      pushQuery(trimmed);
+    }, DEBOUNCE_MS);
+  }
+
+  useEffect(() => {
+    return () => {
+      if (debounceRef.current != null) clearTimeout(debounceRef.current);
+    };
+  }, []);
+
+  function clear() {
+    if (debounceRef.current != null) {
+      clearTimeout(debounceRef.current);
+      debounceRef.current = null;
+    }
+    dirtyRef.current = false;
+    lastPushedRef.current = "";
+    setQuery("");
+    startTransition(() => {
+      router.push("/intelligence", { scroll: false });
     });
   }
 
@@ -73,7 +101,12 @@ export function MarketSearch() {
         placeholder="Search Polymarket"
         aria-label="Search Polymarket markets"
         value={query}
-        onChange={(e) => setQuery(e.target.value)}
+        onChange={(e) => {
+          const value = e.target.value;
+          dirtyRef.current = true;
+          setQuery(value);
+          schedulePush(value);
+        }}
         onKeyDown={(e) => {
           if (e.key === "Escape" && query) {
             e.preventDefault();
