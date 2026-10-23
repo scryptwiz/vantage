@@ -45,6 +45,7 @@ type GammaEvent = {
   description?: string;
   volume24hr?: number;
   volume?: number;
+  closed?: boolean;
   tags?: GammaMarket["tags"];
   markets?: GammaMarket[];
 };
@@ -414,6 +415,132 @@ export function fetchPolymarketMarketByConditionId(
   const id = conditionId.trim();
   if (!id) return Promise.resolve(null);
   return loadCachedMarket(id, opts?.eventSlug?.trim() ?? "");
+}
+
+export type MarketSearchHit = {
+  condition_id: string;
+  event_slug: string | null;
+  event_title: string;
+  market_label: string;
+  yes_price: number | null;
+  href: string;
+};
+
+function marketSearchHref(conditionId: string, eventSlug: string | null): string {
+  const base = `/intelligence/${encodeURIComponent(conditionId)}`;
+  const slug = eventSlug?.trim();
+  if (!slug) return base;
+  return `${base}?event=${encodeURIComponent(slug)}`;
+}
+
+function queryTokens(q: string): string[] {
+  return q
+    .toLowerCase()
+    .split(/[^a-z0-9]+/i)
+    .filter((t) => t.length >= 3);
+}
+
+function textMatchesQuery(text: string, tokens: string[]): boolean {
+  if (tokens.length === 0) return true;
+  const hay = text.toLowerCase();
+  return tokens.some((t) => hay.includes(t));
+}
+
+/**
+ * Live Polymarket public search → open (active) markets only.
+ * Filters Gamma's "fallback" top markets when the query has no real hits.
+ */
+export async function searchPolymarketMarkets(
+  query: string,
+  limit = 8
+): Promise<MarketSearchHit[]> {
+  const q = query.trim();
+  if (q.length < 2) return [];
+
+  const url = new URL("https://gamma-api.polymarket.com/public-search");
+  url.searchParams.set("q", q);
+  url.searchParams.set("limit_per_type", "8");
+  url.searchParams.set("events_status", "active");
+  url.searchParams.set("search_tags", "false");
+  url.searchParams.set("search_profiles", "false");
+
+  const res = await fetch(url.toString(), {
+    headers: { Accept: "application/json" },
+    next: { revalidate: 15 },
+  });
+  if (!res.ok) {
+    throw new Error(`Polymarket search error ${res.status}`);
+  }
+
+  const data = (await res.json()) as { events?: GammaEvent[] | null };
+  const events = Array.isArray(data.events) ? data.events : [];
+  const tokens = queryTokens(q);
+  const hits: MarketSearchHit[] = [];
+  const cap = Math.min(Math.max(limit, 1), 12);
+
+  for (const ev of events) {
+    if (ev.closed === true) continue;
+    const eventTitle = (ev.title ?? "").trim();
+    const eventSlug = ev.slug?.trim() || null;
+    if (!eventTitle) continue;
+
+    const openMarkets = (ev.markets ?? []).filter((m) => {
+      if (m.closed === true) return false;
+      const settled = (() => {
+        const [yes, no] = parsePrices(m.outcomePrices);
+        return (
+          (yes >= 0.98 && no <= 0.02) || (no >= 0.98 && yes <= 0.02)
+        );
+      })();
+      return !settled;
+    });
+    if (openMarkets.length === 0) continue;
+
+    // Relevance: event or at least one open market must mention a query token
+    const eventOk = textMatchesQuery(
+      `${eventTitle} ${ev.description ?? ""}`,
+      tokens
+    );
+    const relevantMarkets = openMarkets.filter((m) =>
+      textMatchesQuery(
+        `${eventTitle} ${m.question ?? ""} ${m.groupItemTitle ?? ""}`,
+        tokens
+      )
+    );
+    if (!eventOk && relevantMarkets.length === 0) continue;
+
+    const pool = (eventOk ? openMarkets : relevantMarkets)
+      .slice()
+      .sort(
+        (a, b) =>
+          Number(b.volume24hr ?? b.volumeNum ?? 0) -
+          Number(a.volume24hr ?? a.volumeNum ?? 0)
+      );
+
+    const maxPerEvent = openMarkets.length === 1 ? 1 : 3;
+    for (const m of pool.slice(0, maxPerEvent)) {
+      const conditionId = String(m.conditionId ?? "").trim();
+      if (!conditionId) continue;
+      const [yes] = parsePrices(m.outcomePrices);
+      const group = m.groupItemTitle?.trim();
+      const marketLabel =
+        group ||
+        (openMarkets.length === 1
+          ? eventTitle
+          : (m.question ?? eventTitle).trim());
+      hits.push({
+        condition_id: conditionId,
+        event_slug: eventSlug,
+        event_title: eventTitle,
+        market_label: marketLabel,
+        yes_price: Number.isFinite(yes) ? yes : null,
+        href: marketSearchHref(conditionId, eventSlug),
+      });
+      if (hits.length >= cap) return hits;
+    }
+  }
+
+  return hits;
 }
 
 export async function fetchPolymarketMarkets(
