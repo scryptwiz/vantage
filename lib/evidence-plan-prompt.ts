@@ -178,20 +178,54 @@ export function heuristicEvidencePlan(input: {
   const esports = /\bLoL\b|League of Legends|esport|CS2|Valorant|Dota/i.test(
     blob
   );
+  const politics =
+    /\belection\b|\bpresident\b|\bsenate\b|\bcongress\b|\bparliament\b|\bprime minister\b|\bvote\b|\bballot\b|\bimpeach/i.test(
+      blob
+    );
+  const crypto =
+    /\bbitcoin\b|\bBTC\b|\bETH\b|\bethereum\b|\bcrypto\b|\btoken\b|\bstablecoin\b|\bSEC\b.*\b(crypto|token)/i.test(
+      blob
+    );
+  const macro =
+    /\bFed\b|\bFOMC\b|\binterest rate\b|\binflation\b|\bCPI\b|\bGDP\b|\brecession\b|\btariff/i.test(
+      blob
+    );
 
   const event = input.eventTitle?.trim() || input.marketHeadline.trim();
+  const suffix = sports || esports
+    ? "preview injury"
+    : politics
+      ? "polls latest"
+      : crypto
+        ? "price regulation"
+        : macro
+          ? "decision outlook"
+          : "news";
   const queries = [
     event,
-    `${event} ${sports || esports ? "preview injury" : "news"}`.trim(),
+    `${event} ${suffix}`.trim(),
+    politics || crypto || macro ? `${event} breaking` : "",
   ].filter((q, i, arr) => q.length >= 3 && arr.indexOf(q) === i);
 
+  const market_kind: MarketKind = esports
+    ? "esports"
+    : sports
+      ? "sports"
+      : politics
+        ? "politics"
+        : crypto
+          ? "crypto"
+          : macro
+            ? "macro"
+            : "other";
+
   return {
-    market_kind: esports ? "esports" : sports ? "sports" : "other",
+    market_kind,
     evidence_mode: sports || esports ? "form_and_news" : "news_catalyst",
     news_queries: queries.slice(0, 3),
     wiki_entities: [],
     avoid: [],
-    recency_days: sports || esports ? 3 : 7,
+    recency_days: sports || esports ? 3 : politics || macro ? 5 : 7,
     rationale: "Heuristic plan (planner model unavailable).",
   };
 }

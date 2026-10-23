@@ -41,6 +41,19 @@ curl -s -X POST 'http://localhost:3000/api/ingest/news?limit=24' \
   -H "Authorization: Bearer $CRON_SECRET"
 ```
 
+### Production schedule (GitHub Actions)
+
+Workflow: [`.github/workflows/ingest-news.yml`](../.github/workflows/ingest-news.yml) — hourly + manual.
+
+Repo secrets (Settings → Secrets and variables → Actions):
+
+| Secret | Example |
+|--------|---------|
+| `APP_URL` | `https://your-app.vercel.app` (no trailing slash) |
+| `CRON_SECRET` | Same value as Vercel `CRON_SECRET` |
+
+Then Actions → **Ingest news** → **Run workflow** to smoke-test.
+
 Or the two-step flow:
 
 ```bash

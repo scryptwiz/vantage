@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { subscribeClobMarket } from "@/components/intelligence/clob-market";
+import { cn } from "@/lib/utils";
 
 function cents(price: number | null): string {
   if (price === null || Number.isNaN(price)) return "—";
@@ -74,20 +75,18 @@ export function PriceCards({
     return (
       <>
         <p
-          className={
-            isUp
-              ? "font-mono text-[10px] uppercase tracking-wide text-up"
-              : "font-mono text-[10px] uppercase tracking-wide text-down"
-          }
+          className={cn(
+            "font-mono text-[10px] uppercase tracking-wide",
+            isUp ? "text-up" : "text-down"
+          )}
         >
           {resolved ? label : `Buy ${label}`}
         </p>
         <p
-          className={
-            isUp
-              ? "mt-1 font-mono text-2xl tabular-nums text-up"
-              : "mt-1 font-mono text-2xl tabular-nums text-down"
-          }
+          className={cn(
+            "mt-1 font-mono text-3xl tabular-nums tracking-tight",
+            isUp ? "text-up" : "text-down"
+          )}
         >
           {cents(price)}
         </p>
@@ -96,28 +95,28 @@ export function PriceCards({
             {pct(price)} implied
           </p>
         ) : null}
-        {href && !resolved ? (
-          <p
-            className={
-              isUp
-                ? "mt-2 font-mono text-[10px] uppercase tracking-wide text-up/80"
-                : "mt-2 font-mono text-[10px] uppercase tracking-wide text-down/80"
-            }
-          >
-            Trade on Polymarket →
-          </p>
-        ) : null}
       </>
     );
   }
 
   const shell = (children: ReactNode, side: "yes" | "no") => {
-    const className =
+    const className = cn(
+      "border px-4 py-3.5 transition-colors",
       side === "yes"
-        ? "border border-up/30 bg-up/5 px-4 py-4 transition-colors hover:bg-up/10"
-        : "border border-down/30 bg-down/5 px-4 py-4 transition-colors hover:bg-down/10";
+        ? "border-up/40 bg-up/10 hover:bg-up/15"
+        : "border-down/40 bg-down/10 hover:bg-down/15"
+    );
     if (!href || resolved) {
-      return <div className={className.replace(" hover:bg-up/10", "").replace(" hover:bg-down/10", "")}>{children}</div>;
+      return (
+        <div
+          className={cn(
+            "border px-4 py-3.5",
+            side === "yes" ? "border-up/40 bg-up/10" : "border-down/40 bg-down/10"
+          )}
+        >
+          {children}
+        </div>
+      );
     }
     return (
       <a
@@ -132,14 +131,13 @@ export function PriceCards({
   };
 
   return (
-    <div className="mt-6 max-w-lg">
+    <div className="mt-4 w-full">
       {resolved ? (
         <p className="mb-2 font-mono text-[11px] uppercase tracking-wide text-muted-foreground">
-          Settled · this outcome market is effectively resolved (not the parent
-          series odds)
+          Settled · this outcome market is effectively resolved
         </p>
       ) : null}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-2">
         {shell(sideCard("yes", yesLabel, yes), "yes")}
         {shell(sideCard("no", noLabel, no), "no")}
       </div>

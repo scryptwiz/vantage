@@ -21,6 +21,10 @@ export type LiveMarketCase = {
   summary: string;
   body_text: string | null;
   published_at: string;
+  /** When the market opened / was created on the venue. */
+  start_at: string | null;
+  /** Scheduled end / resolution time when the venue provides one. */
+  end_at: string | null;
   yes_price: number | null;
   no_price: number | null;
   venue: string | null;
@@ -120,12 +124,17 @@ export async function getMarketCaseById(
     no != null &&
     ((yes >= 0.98 && no <= 0.02) || (no >= 0.98 && yes <= 0.02));
 
+  const startAt = meta.start_date ?? event.published_at ?? null;
+  const endAt = meta.resolution_date ?? null;
+
   return {
     id: meta.contract_id,
     headline: event.headline,
     summary: event.summary,
     body_text: event.body_text ?? null,
     published_at: event.published_at,
+    start_at: startAt,
+    end_at: endAt,
     yes_price: yes,
     no_price: no,
     venue: meta.venue ?? null,

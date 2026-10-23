@@ -4,6 +4,8 @@ export type MarketVerdict = {
   stance: VerdictStance;
   confidence: number;
   summary: string;
+  /** Headlines that drove the lean (empty when stay_away). */
+  drivers: string[];
 };
 
 export type VerdictNewsImpact = {
@@ -41,7 +43,7 @@ Trading desk rules (not courtroom rules):
 4. One solid directional headline outweighs several unrelated "unclear" items. Do not let a pile of wait-items veto a real lean.
 5. Conflicting yes+no impacts of similar strength → stay_away. Otherwise take the stronger side and lower confidence.
 6. Calibrate confidence honestly (soft lean ~0.4–0.55; stronger ~0.6–0.75). Never fake high certainty.
-7. Wikipedia is background only.
+7. Wikipedia is background only — wiki alone MUST NOT produce lean_yes or lean_no. If impacts are empty or all unclear/wait → stay_away even when wiki is rich.
 8. Stance enum: lean_yes | lean_no | stay_away.
 9. Output MUST be a single JSON object only — no markdown.
 
@@ -49,12 +51,15 @@ JSON schema:
 {
   "stance": "lean_yes" | "lean_no" | "stay_away",
   "confidence": number,
-  "summary": string
+  "summary": string,
+  "drivers": string[]
 }
 
 Field rules:
 - confidence 0–1.
-- summary: 2–3 short sentences for a trader — say the lean and the caveat. Informational, not financial advice.`;
+- summary: 2–3 short sentences for a trader — say the lean and the caveat. Informational, not financial advice.
+- drivers: for lean_yes / lean_no, list 1–3 news headlines from the scored impacts that justify the lean. Empty array for stay_away.
+- If stance is lean_yes or lean_no and drivers would be empty, use stay_away instead.`;
 
 export function buildVerdictUserPrompt(input: {
   marketHeadline: string;
@@ -135,12 +140,31 @@ export function parseVerdictJson(raw: string): MarketVerdict {
       : "stay_away";
 
   const confidence = Number(parsed.confidence);
+  const rawDrivers = Array.isArray(
+    (parsed as { drivers?: unknown }).drivers
+  )
+    ? ((parsed as { drivers: unknown[] }).drivers as unknown[])
+    : [];
+  const drivers = rawDrivers
+    .map((d) => String(d ?? "").trim())
+    .filter(Boolean)
+    .slice(0, 3);
+
+  let finalStance = stance;
+  if (
+    (finalStance === "lean_yes" || finalStance === "lean_no") &&
+    drivers.length === 0
+  ) {
+    finalStance = "stay_away";
+  }
+
   return {
-    stance,
+    stance: finalStance,
     confidence: Number.isFinite(confidence)
       ? Math.min(1, Math.max(0, confidence))
       : 0,
     summary: String(parsed.summary ?? "").slice(0, 800),
+    drivers: finalStance === "stay_away" ? [] : drivers,
   };
 }
 
@@ -156,6 +180,7 @@ export function heuristicVerdict(input: {
       summary: input.hasBackground
         ? "Background is available, but no news catalyst yet. Stay away until a directional headline appears."
         : "Not enough related news was found. Stay away rather than forcing a lean.",
+      drivers: [],
     };
   }
 
@@ -176,26 +201,41 @@ export function heuristicVerdict(input: {
       confidence: 0.45,
       summary:
         "Related headlines pull both ways under the resolution rules. Stay away until one side dominates.",
+      drivers: [],
     };
   }
 
   if (bestYes >= LEAN_FLOOR && bestYes >= bestNo) {
     const conf =
       yes.reduce((s, i) => s + i.confidence, 0) / Math.max(yes.length, 1);
+    const drivers = yes
+      .slice()
+      .sort((a, b) => b.confidence - a.confidence)
+      .map((i) => i.news_headline)
+      .filter(Boolean)
+      .slice(0, 3);
     return {
       stance: "lean_yes",
       confidence: Math.min(0.8, Math.max(0.4, conf)),
       summary: `News leans YES (${yes.length} supporting headline${yes.length === 1 ? "" : "s"}; soft edge OK). Informational only — not financial advice.`,
+      drivers,
     };
   }
 
   if (bestNo >= LEAN_FLOOR && bestNo > bestYes) {
     const conf =
       no.reduce((s, i) => s + i.confidence, 0) / Math.max(no.length, 1);
+    const drivers = no
+      .slice()
+      .sort((a, b) => b.confidence - a.confidence)
+      .map((i) => i.news_headline)
+      .filter(Boolean)
+      .slice(0, 3);
     return {
       stance: "lean_no",
       confidence: Math.min(0.8, Math.max(0.4, conf)),
       summary: `News leans NO (${no.length} supporting headline${no.length === 1 ? "" : "s"}; soft edge OK). Informational only — not financial advice.`,
+      drivers,
     };
   }
 
@@ -204,5 +244,6 @@ export function heuristicVerdict(input: {
     confidence: 0.35,
     summary:
       "Linked headlines do not yet give a usable trading edge. Stay away for now.",
+    drivers: [],
   };
 }

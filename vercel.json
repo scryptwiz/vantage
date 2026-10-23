@@ -2,6 +2,12 @@
   "functions": {
     "app/api/intelligence/[id]/analyze/route.ts": {
       "maxDuration": 60
+    },
+    "app/api/ingest/news/route.ts": {
+      "maxDuration": 120
+    },
+    "app/api/ingest/rss/route.ts": {
+      "maxDuration": 60
     }
   }
 }

@@ -23,6 +23,8 @@ function unifiedToBoardCase(
     summary: "",
     body_text: null,
     published_at: e.published_at,
+    start_at: meta?.start_date ?? e.published_at ?? null,
+    end_at: meta?.resolution_date ?? null,
     yes_price: meta?.yes_price ?? null,
     no_price: meta?.no_price ?? null,
     venue: meta?.venue ?? null,

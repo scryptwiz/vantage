@@ -1,0 +1,48 @@
+name: Ingest news
+
+on:
+  schedule:
+    # Hourly UTC — keeps Neon news + embeddings fresh for Analyze
+    - cron: "0 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: POST /api/ingest/news
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          set -euo pipefail
+          if [ -z "${APP_URL:-}" ] || [ -z "${CRON_SECRET:-}" ]; then
+            echo "Missing APP_URL or CRON_SECRET repository secrets."
+            exit 1
+          fi
+          # Strip trailing slash so paths stay clean
+          BASE="${APP_URL%/}"
+          echo "Calling ${BASE}/api/ingest/news?limit=24"
+          curl -fsS -X POST "${BASE}/api/ingest/news?limit=24" \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            -H "Accept: application/json" \
+            --max-time 120 \
+            -o /tmp/ingest-response.json \
+            -w "\nHTTP %{http_code}\n"
+          cat /tmp/ingest-response.json
+          echo
+          # Fail the job if the API returned ok: false
+          python3 - <<'PY'
+          import json, sys
+          data = json.load(open("/tmp/ingest-response.json"))
+          if not data.get("ok"):
+              print("Ingest failed:", data, file=sys.stderr)
+              sys.exit(1)
+          print(
+              f"ok fetched={data.get('fetched')} "
+              f"inserted={data.get('inserted')} "
+              f"embedded={data.get('embedded')} "
+              f"feed_errors={data.get('feed_errors')}"
+          )
+          PY

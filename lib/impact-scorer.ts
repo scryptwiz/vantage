@@ -1,5 +1,7 @@
 import { scoreNewsImpactWithGemini } from "@/lib/gemini";
 import {
+  applyThinBodyConfidenceCap,
+  heuristicImpactScore,
   type ImpactDirection,
   type ImpactScore,
 } from "@/lib/impact-prompt";
@@ -15,7 +17,7 @@ function isGeminiCapacityError(error: unknown): boolean {
 }
 
 /**
- * RAG impact judge: Gemini first, Ollama on 503/quota/network failures.
+ * RAG impact judge: Gemini first, Ollama on capacity errors, heuristic last.
  */
 export async function scoreNewsImpact(input: {
   marketHeadline: string;
@@ -27,7 +29,7 @@ export async function scoreNewsImpact(input: {
   marketKind?: string | null;
   asOfDate?: string | null;
   newsPublishedAt?: string | null;
-}): Promise<ImpactScore & { provider: "gemini" | "ollama" }> {
+}): Promise<ImpactScore & { provider: "gemini" | "ollama" | "heuristic" }> {
   const force =
     process.env.IMPACT_PROVIDER?.trim().toLowerCase() === "ollama"
       ? "ollama"
@@ -35,29 +37,59 @@ export async function scoreNewsImpact(input: {
         ? "gemini"
         : "auto";
 
-  if (force === "ollama") {
-    const score = await scoreNewsImpactWithOllama(input);
-    return { ...score, provider: "ollama" };
-  }
+  const wrap = (
+    score: ImpactScore,
+    provider: "gemini" | "ollama" | "heuristic"
+  ) => ({
+    ...applyThinBodyConfidenceCap(
+      score,
+      input.newsHeadline,
+      input.newsSummary
+    ),
+    provider,
+  });
 
-  if (force !== "gemini") {
-    // auto: try Gemini, then Ollama
+  const heuristic = () =>
+    wrap(
+      heuristicImpactScore({
+        marketHeadline: input.marketHeadline,
+        marketRules: input.marketRules,
+        newsHeadline: input.newsHeadline,
+        newsSummary: input.newsSummary,
+      }),
+      "heuristic"
+    );
+
+  if (force === "ollama") {
     try {
-      const score = await scoreNewsImpactWithGemini(input);
-      return { ...score, provider: "gemini" };
-    } catch (error) {
-      if (!isGeminiCapacityError(error)) throw error;
-      const reachable = await isOllamaReachable();
-      if (!reachable) {
-        throw new Error(
-          `Gemini unavailable (${error instanceof Error ? error.message : "error"}) and Ollama is not reachable at OLLAMA_BASE_URL. Start Ollama or retry Gemini later.`
-        );
-      }
       const score = await scoreNewsImpactWithOllama(input);
-      return { ...score, provider: "ollama" };
+      return wrap(score, "ollama");
+    } catch {
+      return heuristic();
     }
   }
 
-  const score = await scoreNewsImpactWithGemini(input);
-  return { ...score, provider: "gemini" };
+  if (force !== "gemini") {
+    try {
+      const score = await scoreNewsImpactWithGemini(input);
+      return wrap(score, "gemini");
+    } catch (error) {
+      if (!isGeminiCapacityError(error)) return heuristic();
+      const reachable = await isOllamaReachable();
+      if (!reachable) return heuristic();
+      try {
+        const score = await scoreNewsImpactWithOllama(input);
+        return wrap(score, "ollama");
+      } catch {
+        return heuristic();
+      }
+    }
+  }
+
+  try {
+    const score = await scoreNewsImpactWithGemini(input);
+    return wrap(score, "gemini");
+  } catch {
+    return heuristic();
+  }
 }

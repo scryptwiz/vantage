@@ -55,45 +55,45 @@
 }
 
 :root {
-  /* Light research paper — cool off-white, near-black ink, deep teal signal */
-  --paper: oklch(0.985 0.004 240);
-  --ink: oklch(0.18 0.02 250);
-  --signal: oklch(0.42 0.08 195);
-  --signal-foreground: oklch(0.99 0.01 195);
-  --up: oklch(0.48 0.12 155);
-  --down: oklch(0.5 0.16 25);
+  /* Dark Web3 trading desk — OLED charcoal, cyan signal, bright book colors */
+  --paper: oklch(0.14 0.012 250);
+  --ink: oklch(0.93 0.01 240);
+  --signal: oklch(0.78 0.12 195);
+  --signal-foreground: oklch(0.14 0.02 195);
+  --up: oklch(0.78 0.16 155);
+  --down: oklch(0.72 0.18 25);
 
   --background: var(--paper);
   --foreground: var(--ink);
-  --card: oklch(1 0.002 240);
+  --card: oklch(0.17 0.014 250);
   --card-foreground: var(--ink);
-  --popover: oklch(1 0.002 240);
+  --popover: oklch(0.17 0.014 250);
   --popover-foreground: var(--ink);
-  --primary: var(--ink);
-  --primary-foreground: var(--paper);
-  --secondary: oklch(0.955 0.006 240);
+  --primary: var(--signal);
+  --primary-foreground: var(--signal-foreground);
+  --secondary: oklch(0.22 0.016 250);
   --secondary-foreground: var(--ink);
-  --muted: oklch(0.955 0.006 240);
-  --muted-foreground: oklch(0.48 0.02 250);
-  --accent: oklch(0.94 0.02 195);
+  --muted: oklch(0.2 0.014 250);
+  --muted-foreground: oklch(0.68 0.02 240);
+  --accent: oklch(0.24 0.03 195);
   --accent-foreground: var(--signal);
-  --destructive: oklch(0.55 0.2 25);
-  --border: oklch(0.88 0.01 240);
-  --input: oklch(0.92 0.008 240);
+  --destructive: oklch(0.65 0.2 25);
+  --border: oklch(0.28 0.016 250);
+  --input: oklch(0.24 0.014 250);
   --ring: var(--signal);
   --chart-1: var(--signal);
-  --chart-2: oklch(0.55 0.06 220);
-  --chart-3: oklch(0.45 0.04 250);
-  --chart-4: oklch(0.62 0.08 170);
-  --chart-5: oklch(0.4 0.03 260);
+  --chart-2: oklch(0.7 0.1 220);
+  --chart-3: oklch(0.65 0.08 280);
+  --chart-4: var(--up);
+  --chart-5: var(--down);
   --radius: 0.25rem;
-  --sidebar: oklch(0.972 0.006 220);
+  --sidebar: oklch(0.12 0.012 250);
   --sidebar-foreground: var(--ink);
   --sidebar-primary: var(--signal);
   --sidebar-primary-foreground: var(--signal-foreground);
-  --sidebar-accent: oklch(0.945 0.018 195);
+  --sidebar-accent: oklch(0.22 0.03 195);
   --sidebar-accent-foreground: var(--signal);
-  --sidebar-border: oklch(0.9 0.01 220);
+  --sidebar-border: oklch(0.26 0.014 250);
   --sidebar-ring: var(--signal);
 }
 
@@ -125,12 +125,28 @@
   }
 }
 
+@keyframes trade-flash {
+  from {
+    background-color: color-mix(in oklch, var(--signal) 22%, transparent);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+
 .marquee-track {
   animation: marquee-x var(--marquee-duration, 40s) linear infinite;
 }
 
+.trade-flash {
+  animation: trade-flash 0.9s ease-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .marquee-track {
+    animation: none;
+  }
+  .trade-flash {
     animation: none;
   }
 }

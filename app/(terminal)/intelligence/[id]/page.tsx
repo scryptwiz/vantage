@@ -6,6 +6,7 @@ import { CaseSkeleton } from "@/components/intelligence/case-skeleton";
 import { LiveTradesPanel } from "@/components/intelligence/live-trades-panel";
 import { PriceCards } from "@/components/intelligence/price-cards";
 import { categoryLabel } from "@/lib/classify-category";
+import { formatMarketDateTime } from "@/lib/format-market-time";
 import { getMarketCaseById } from "@/lib/intel-live";
 import { resolveOutcomeLabels } from "@/lib/outcome-labels";
 
@@ -25,92 +26,124 @@ async function TradeCase({
     groupItemTitle: item.group_item_title,
   });
 
+  const started = formatMarketDateTime(item.start_at);
+  const ends = formatMarketDateTime(item.end_at);
+
   return (
-    <div className="flex flex-col">
-      <div className="border-b border-border px-4 py-5 md:px-6">
-        <Link
-          href="/intelligence"
-          className="font-mono text-[11px] uppercase tracking-wide text-muted-foreground transition-colors hover:text-foreground"
-        >
-          ← Markets
-        </Link>
+    <div className="flex flex-col lg:grid lg:min-h-[calc(100vh-3rem)] lg:grid-cols-[1.1fr_0.9fr]">
+      <div className="flex min-w-0 flex-col border-border lg:border-r">
+        <div className="border-b border-border px-4 py-4 md:px-5">
+          <Link
+            href="/intelligence"
+            className="font-mono text-[11px] uppercase tracking-wide text-muted-foreground transition-colors hover:text-signal"
+          >
+            ← Markets
+          </Link>
 
-        <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
-          <p className="font-mono text-[11px] uppercase tracking-wide text-signal">
-            {item.venue ?? "polymarket"} · {categoryLabel(item.category)}
-          </p>
-          {item.closed ? (
-            <span className="border border-border bg-muted/50 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
-              Trade closed
-            </span>
-          ) : null}
-        </div>
-
-        {item.event_title && item.event_title !== item.headline ? (
-          <p className="mt-3 text-sm font-medium text-muted-foreground">
-            {item.event_title}
-            {item.group_item_title ? (
-              <span className="text-foreground">
-                {" "}
-                · {item.group_item_title}
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <p className="font-mono text-[11px] uppercase tracking-wide text-signal">
+              {item.venue ?? "polymarket"} · {categoryLabel(item.category)}
+            </p>
+            {item.closed ? (
+              <span className="border border-border bg-muted/50 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
+                Trade closed
               </span>
             ) : null}
-          </p>
-        ) : null}
+          </div>
 
-        <h1 className="mt-2 max-w-3xl text-xl font-semibold tracking-tight md:text-2xl">
-          {item.group_item_title && item.event_title
-            ? item.group_item_title
-            : item.headline}
-        </h1>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-          {item.summary}
-        </p>
-
-        <PriceCards
-          yesPrice={item.yes_price}
-          noPrice={item.no_price}
-          tokenIds={item.clob_token_ids}
-          href={item.polymarket_url}
-          yesLabel={outcomeLabels.yesLabel}
-          noLabel={outcomeLabels.noLabel}
-        />
-
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          {item.polymarket_url ? (
-            <a
-              href={item.polymarket_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center bg-ink px-3 py-2 font-mono text-[11px] uppercase tracking-wide text-paper transition-opacity hover:opacity-90"
-            >
-              Open on Polymarket →
-            </a>
-          ) : null}
-          {item.volume_24h != null && item.volume_24h > 0 ? (
-            <p className="font-mono text-xs text-muted-foreground">
-              Vol 24h ·{" "}
-              {item.volume_24h >= 1000
-                ? `${(item.volume_24h / 1000).toFixed(1)}K`
-                : item.volume_24h.toFixed(0)}
+          {item.event_title && item.event_title !== item.headline ? (
+            <p className="mt-2 text-sm font-medium text-muted-foreground">
+              {item.event_title}
+              {item.group_item_title ? (
+                <span className="text-foreground">
+                  {" "}
+                  · {item.group_item_title}
+                </span>
+              ) : null}
             </p>
           ) : null}
+
+          <h1 className="mt-1.5 text-xl font-semibold tracking-tight md:text-2xl">
+            {item.group_item_title && item.event_title
+              ? item.group_item_title
+              : item.headline}
+          </h1>
+
+          {(started || ends) && (
+            <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[11px] uppercase tracking-wide text-muted-foreground">
+              {started ? (
+                <p>
+                  <span className="text-signal">Started</span>{" "}
+                  <span className="normal-case tracking-normal text-foreground">
+                    {started}
+                  </span>
+                </p>
+              ) : null}
+              {ends ? (
+                <p>
+                  <span className="text-signal">Ends</span>{" "}
+                  <span className="normal-case tracking-normal text-foreground">
+                    {ends}
+                  </span>
+                </p>
+              ) : (
+                <p>
+                  <span className="text-signal">Ends</span>{" "}
+                  <span className="normal-case tracking-normal">TBD</span>
+                </p>
+              )}
+            </div>
+          )}
+
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+            {item.summary}
+          </p>
+
+          <PriceCards
+            yesPrice={item.yes_price}
+            noPrice={item.no_price}
+            tokenIds={item.clob_token_ids}
+            href={item.polymarket_url}
+            yesLabel={outcomeLabels.yesLabel}
+            noLabel={outcomeLabels.noLabel}
+          />
+
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            {item.polymarket_url ? (
+              <a
+                href={item.polymarket_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center bg-signal px-3 py-2 font-mono text-[11px] uppercase tracking-wide text-signal-foreground transition-opacity hover:opacity-90"
+              >
+                Open on Polymarket →
+              </a>
+            ) : null}
+            {item.volume_24h != null && item.volume_24h > 0 ? (
+              <p className="font-mono text-xs text-muted-foreground">
+                Vol 24h ·{" "}
+                {item.volume_24h >= 1000
+                  ? `${(item.volume_24h / 1000).toFixed(1)}K`
+                  : item.volume_24h.toFixed(0)}
+              </p>
+            ) : null}
+          </div>
         </div>
+
+        {!item.closed ? (
+          <LiveTradesPanel
+            key={item.clob_token_ids.join("|") || item.id}
+            tokenIds={item.clob_token_ids}
+          />
+        ) : null}
       </div>
 
       {!item.closed ? (
-        <LiveTradesPanel
-          key={item.clob_token_ids.join("|") || item.id}
-          tokenIds={item.clob_token_ids}
-        />
-      ) : null}
-
-      {!item.closed ? (
-        <section className="px-4 py-6 md:px-6">
-          <h2 className="font-mono text-[11px] uppercase tracking-wide text-muted-foreground">
+        <aside className="border-t border-border px-4 py-4 md:px-5 lg:sticky lg:top-12 lg:h-[calc(100vh-3rem)] lg:overflow-y-auto lg:border-t-0">
+          <h2 className="font-mono text-[11px] uppercase tracking-wide text-signal">
             Intelligence
           </h2>
-          <div className="mt-5">
+          <div className="mt-4">
             <CaseAnalyzeButton
               marketId={item.id}
               eventSlug={item.event_slug}
@@ -118,8 +151,14 @@ async function TradeCase({
               noLabel={outcomeLabels.noLabel}
             />
           </div>
-        </section>
-      ) : null}
+        </aside>
+      ) : (
+        <aside className="border-t border-border px-4 py-6 md:px-5 lg:border-t-0">
+          <p className="font-mono text-[11px] uppercase tracking-wide text-muted-foreground">
+            Closed · intelligence unavailable
+          </p>
+        </aside>
+      )}
     </div>
   );
 }

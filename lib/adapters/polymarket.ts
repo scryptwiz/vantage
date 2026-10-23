@@ -116,8 +116,10 @@ export function normalisePolymarketContract(
   if (!contractId) return null;
 
   const [yes, no] = parsePrices(raw.outcomePrices);
+  const startRaw = raw.createdAt?.trim() || null;
+  const endRaw = (raw.endDateIso ?? raw.endDate)?.trim() || null;
   const published =
-    raw.createdAt ?? raw.endDateIso ?? raw.endDate ?? new Date().toISOString();
+    startRaw ?? endRaw ?? new Date().toISOString();
   const keywords = tagLabels([...(parent?.tags ?? []), ...(raw.tags ?? [])]);
   const eventTitle = parent?.event_title ?? raw.events?.[0]?.title ?? headline;
   const eventId =
@@ -158,7 +160,8 @@ export function normalisePolymarketContract(
       event_slug: eventSlug ?? undefined,
       event_title: eventTitle,
       group_item_title: groupItem ?? undefined,
-      resolution_date: raw.endDateIso ?? raw.endDate,
+      start_date: startRaw ? new Date(startRaw).toISOString() : undefined,
+      resolution_date: endRaw ? new Date(endRaw).toISOString() : undefined,
       yes_price: yes,
       no_price: no,
       volume_24h: Number(raw.volume24hr ?? raw.volumeNum ?? 0) || 0,
@@ -290,7 +293,10 @@ function normaliseClobMarket(raw: ClobMarket): UnifiedEvent | null {
       event_id: contractId,
       event_slug: raw.market_slug,
       event_title: headline,
-      resolution_date: raw.end_date_iso,
+      start_date: undefined,
+      resolution_date: raw.end_date_iso
+        ? new Date(raw.end_date_iso).toISOString()
+        : undefined,
       yes_price: yesPrice,
       no_price: noPrice,
       volume_24h: 0,

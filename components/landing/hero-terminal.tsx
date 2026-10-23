@@ -17,11 +17,11 @@ export function HeroTerminal() {
 
   return (
     <div
-      className="relative flex w-full max-w-xl flex-col overflow-hidden border border-border bg-background shadow-[0_24px_60px_-28px_oklch(0.18_0.02_250_/_0.35)] md:h-full md:min-h-0 md:max-w-none md:border-b-0 md:border-r-0"
+      className="relative flex w-full max-w-xl flex-col overflow-hidden border border-border bg-card shadow-[0_24px_60px_-28px_oklch(0_0_0_/_0.55)] md:h-full md:min-h-0 md:max-w-none md:border-b-0 md:border-r-0"
       aria-hidden
     >
       <div className="flex h-10 shrink-0 items-center gap-3 border-b border-border px-4 md:h-11">
-        <span className="text-sm font-semibold tracking-tight md:text-base">
+        <span className="text-sm font-semibold tracking-tight text-signal md:text-base">
           Vantage
         </span>
         <div className="flex flex-1 items-center overflow-hidden font-mono text-[10px] uppercase tracking-wide text-muted-foreground">

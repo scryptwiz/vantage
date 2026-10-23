@@ -26,21 +26,21 @@ export function LandingHero({
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            "radial-gradient(90% 70% at 80% 20%, oklch(0.94 0.03 195 / 0.7), transparent 55%), radial-gradient(60% 50% at 10% 90%, oklch(0.96 0.015 240 / 0.9), transparent 50%), linear-gradient(180deg, oklch(0.99 0.006 240), oklch(0.975 0.01 220))",
+            "radial-gradient(90% 70% at 80% 15%, oklch(0.35 0.08 195 / 0.35), transparent 55%), radial-gradient(55% 45% at 10% 85%, oklch(0.28 0.04 250 / 0.5), transparent 50%), linear-gradient(180deg, oklch(0.12 0.014 250), oklch(0.16 0.012 250))",
         }}
       />
       <div
-        className="pointer-events-none absolute inset-0 opacity-[0.35]"
+        className="pointer-events-none absolute inset-0 opacity-[0.4]"
         style={{
           backgroundImage:
-            "linear-gradient(oklch(0.18 0.02 250 / 0.04) 1px, transparent 1px), linear-gradient(90deg, oklch(0.18 0.02 250 / 0.04) 1px, transparent 1px)",
+            "linear-gradient(oklch(0.78 0.12 195 / 0.06) 1px, transparent 1px), linear-gradient(90deg, oklch(0.78 0.12 195 / 0.06) 1px, transparent 1px)",
           backgroundSize: "48px 48px",
           maskImage: "linear-gradient(to bottom, black 40%, transparent 95%)",
         }}
       />
 
       <header className="relative z-10 flex items-center justify-between px-5 py-4 md:px-10">
-        <p className="text-xl font-semibold tracking-tight md:text-2xl">
+        <p className="text-xl font-semibold tracking-tight text-signal md:text-2xl">
           {brand}
         </p>
         <div className="flex items-center gap-2">
@@ -55,7 +55,7 @@ export function LandingHero({
 
       <div className="relative z-10 grid min-h-0 grid-cols-1 grid-rows-[auto_auto] gap-8 px-5 pb-12 pt-4 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.15fr)] md:grid-rows-[minmax(0,1fr)_auto_minmax(0,1fr)] md:gap-x-8 md:gap-y-0 md:px-0 md:pb-0 md:pt-0 md:pl-10 xl:pl-14 lg:gap-x-12">
         <div className="flex flex-col md:col-start-1 md:row-start-2">
-          <p className="text-[clamp(3.25rem,11vw,7rem)] font-semibold leading-[0.9] tracking-tight text-foreground">
+          <p className="text-[clamp(3.25rem,11vw,7rem)] font-semibold leading-[0.9] tracking-tight text-signal">
             {brand}
           </p>
           <h1 className="mt-5 max-w-md text-xl font-medium tracking-tight text-foreground md:text-2xl">

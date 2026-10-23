@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { categoryLabel } from "@/lib/classify-category";
+import { formatMarketDateShort } from "@/lib/format-market-time";
 import type { LiveMarketCase, MarketEventGroup } from "@/lib/intel-live";
 import { cn } from "@/lib/utils";
 
@@ -25,6 +26,18 @@ function marketHref(item: LiveMarketCase, eventSlug?: string | null): string {
   return `${base}?event=${encodeURIComponent(slug)}`;
 }
 
+function windowLine(item: LiveMarketCase): string | null {
+  const start = formatMarketDateShort(item.start_at);
+  const end = formatMarketDateShort(item.end_at);
+  if (start && end) return `${start} → ${end}`;
+  if (start) return `From ${start}`;
+  if (end) return `Ends ${end}`;
+  return null;
+}
+
+const COL =
+  "md:grid-cols-[minmax(0,1fr)_96px_minmax(9rem,11rem)_64px_64px_72px_64px]";
+
 function SubMarketRow({
   item,
   eventSlug,
@@ -33,13 +46,27 @@ function SubMarketRow({
   eventSlug?: string | null;
 }) {
   const label = item.group_item_title || item.headline;
+  const window = windowLine(item);
   return (
     <Link
       href={marketHref(item, eventSlug)}
-      className="grid grid-cols-1 gap-1.5 px-4 py-2.5 transition-colors hover:bg-muted/50 md:grid-cols-[minmax(0,1fr)_112px_72px_72px_88px_72px] md:items-center md:gap-3 md:px-6 md:pl-10"
+      className={cn(
+        "grid grid-cols-1 gap-1.5 px-4 py-2.5 transition-colors hover:bg-muted/50 md:items-center md:gap-3 md:px-6 md:pl-10",
+        COL
+      )}
     >
-      <p className="truncate text-sm tracking-tight text-foreground">{label}</p>
+      <div className="min-w-0">
+        <p className="truncate text-sm tracking-tight text-foreground">{label}</p>
+        {window ? (
+          <p className="mt-0.5 font-mono text-[10px] text-muted-foreground md:hidden">
+            {window}
+          </p>
+        ) : null}
+      </div>
       <p className="hidden md:block" aria-hidden />
+      <p className="hidden truncate font-mono text-[10px] tabular-nums text-muted-foreground md:block">
+        {window ?? "—"}
+      </p>
       <p className="font-mono text-sm tabular-nums text-up md:text-right">
         <span className="mr-2 text-[10px] uppercase text-muted-foreground md:hidden">
           Yes
@@ -63,26 +90,37 @@ function SubMarketRow({
 function EventGroup({ group }: { group: MarketEventGroup }) {
   const markets = Array.isArray(group.markets) ? group.markets : [];
   const multi = markets.length > 1;
-  // Multi-outcome parents start collapsed
   const [open, setOpen] = useState(false);
 
   if (markets.length === 0) return null;
 
   if (!multi) {
     const only = markets[0]!;
+    const window = windowLine(only);
     return (
       <li className="border-b border-border">
         <Link
           href={marketHref(only, group.event_slug)}
-          className="grid grid-cols-1 gap-2 px-4 py-3.5 transition-colors hover:bg-muted/50 md:grid-cols-[minmax(0,1fr)_112px_72px_72px_88px_72px] md:items-center md:gap-3 md:px-6"
+          className={cn(
+            "grid grid-cols-1 gap-2 px-4 py-3.5 transition-colors hover:bg-muted/50 md:items-center md:gap-3 md:px-6",
+            COL
+          )}
         >
           <div className="min-w-0">
             <p className="truncate text-sm font-medium tracking-tight">
               {group.event_title}
             </p>
+            {window ? (
+              <p className="mt-0.5 font-mono text-[10px] text-muted-foreground md:hidden">
+                {window}
+              </p>
+            ) : null}
           </div>
           <p className="hidden font-mono text-[11px] uppercase tracking-wide text-muted-foreground md:block">
             {categoryLabel(group.category)}
+          </p>
+          <p className="hidden truncate font-mono text-[10px] tabular-nums text-muted-foreground md:block">
+            {window ?? "—"}
           </p>
           <p className="font-mono text-sm tabular-nums text-up md:text-right">
             {pct(only.yes_price)}
@@ -101,12 +139,17 @@ function EventGroup({ group }: { group: MarketEventGroup }) {
     );
   }
 
+  const firstWindow = windowLine(markets[0]!);
+
   return (
     <li className="border-b border-border">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="grid w-full grid-cols-1 gap-2 px-4 py-3.5 text-left transition-colors hover:bg-muted/40 md:grid-cols-[minmax(0,1fr)_112px_72px_72px_88px_72px] md:items-center md:gap-3 md:px-6"
+        className={cn(
+          "grid w-full grid-cols-1 gap-2 px-4 py-3.5 text-left transition-colors hover:bg-muted/40 md:items-center md:gap-3 md:px-6",
+          COL
+        )}
       >
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold tracking-tight">
@@ -117,22 +160,21 @@ function EventGroup({ group }: { group: MarketEventGroup }) {
           </p>
           <p className="mt-0.5 font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
             {markets.length} outcomes
+            {firstWindow ? ` · ${firstWindow}` : ""}
           </p>
         </div>
         <p className="hidden font-mono text-[11px] uppercase tracking-wide text-muted-foreground md:block">
           {categoryLabel(group.category)}
+        </p>
+        <p className="hidden truncate font-mono text-[10px] tabular-nums text-muted-foreground md:block">
+          {firstWindow ?? "—"}
         </p>
         <p className="hidden md:block" />
         <p className="hidden md:block" />
         <p className="font-mono text-xs tabular-nums text-muted-foreground md:text-right">
           {formatVol(group.volume_24h)}
         </p>
-        <p
-          className={cn(
-            "font-mono text-[11px] uppercase tracking-wide md:text-right",
-            "text-muted-foreground"
-          )}
-        >
+        <p className="font-mono text-[11px] uppercase tracking-wide text-muted-foreground md:text-right">
           {open ? "Hide" : "Expand"}
         </p>
       </button>
@@ -195,9 +237,15 @@ export function IntelFeed({
 
   return (
     <div className="w-full">
-      <div className="sticky top-0 z-10 hidden border-b border-border bg-background px-4 py-2 font-mono text-[10px] uppercase tracking-wide text-muted-foreground md:grid md:grid-cols-[minmax(0,1fr)_112px_72px_72px_88px_72px] md:gap-3 md:px-6">
+      <div
+        className={cn(
+          "sticky top-0 z-10 hidden border-b border-border bg-card/95 px-4 py-2 font-mono text-[10px] uppercase tracking-wide text-muted-foreground backdrop-blur-sm md:grid md:gap-3 md:px-6",
+          COL
+        )}
+      >
         <span>Event / outcome</span>
         <span>Category</span>
+        <span>Window</span>
         <span className="text-right">Yes</span>
         <span className="text-right">No</span>
         <span className="text-right">Vol 24h</span>

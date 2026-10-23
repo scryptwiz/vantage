@@ -21,14 +21,17 @@ export async function POST(request: Request) {
       24
     );
 
-    const events = await fetchAllowlistedRss();
+    const { events, feeds } = await fetchAllowlistedRss();
     const upsert = await upsertUnifiedEvents(events);
     const embed = await embedPendingNews(embedLimit);
+    const feedErrors = feeds.filter((f) => !f.ok);
 
     return Response.json({
       ok: true,
       source: "news",
       fetched: events.length,
+      feeds,
+      feed_errors: feedErrors.length,
       inserted: upsert.inserted,
       updated: upsert.updated,
       ingested: upsert.inserted,

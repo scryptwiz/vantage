@@ -51,6 +51,8 @@ JSON schema:
 Field rules:
 - relevant=false only if off-topic for this contract entirely.
 - confidence 0–1: ≤0.35 noise; 0.4–0.55 soft trading lean; 0.55–0.7 solid lean; ≥0.7 strong rule match.
+- HARD CAP: if the body/excerpt is thin (under ~80 chars or headline-only), confidence MUST be ≤0.5 and trade_hint should stay soft ("lean …" not "strong").
+- Prefer direction "unclear" over a firm lean when the body is thin AND attribution is incomplete.
 - reason: 1–2 sentences — what a trader should update and why (or why not).
 - trade_hint: "lean YES" / "lean NO" / "wait" (or named side labels).`;
 
@@ -122,5 +124,59 @@ export function parseImpactJson(raw: string): ImpactScore {
       : 0,
     reason: String(parsed.reason ?? "").slice(0, 600),
     trade_hint: String(parsed.trade_hint ?? "").slice(0, 120),
+  };
+}
+
+/** Cap confidence when the news body is too thin for a firm lean. */
+export function applyThinBodyConfidenceCap(
+  score: ImpactScore,
+  newsHeadline: string,
+  newsSummary: string
+): ImpactScore {
+  const summary = newsSummary.trim();
+  const thin =
+    !summary ||
+    summary.toLowerCase() === newsHeadline.trim().toLowerCase() ||
+    summary.length < 80;
+  if (!thin) return score;
+  if (score.direction === "unclear") {
+    return { ...score, confidence: Math.min(score.confidence, 0.45) };
+  }
+  return {
+    ...score,
+    confidence: Math.min(score.confidence, 0.5),
+  };
+}
+
+/** Keyword overlap fallback when Gemini/Ollama are unavailable. */
+export function heuristicImpactScore(input: {
+  marketHeadline: string;
+  marketRules: string;
+  newsHeadline: string;
+  newsSummary: string;
+}): ImpactScore {
+  const hay = `${input.newsHeadline} ${input.newsSummary}`.toLowerCase();
+  const rules = `${input.marketHeadline} ${input.marketRules}`.toLowerCase();
+  const tokens = rules
+    .split(/[^a-z0-9]+/i)
+    .filter((t) => t.length >= 4)
+    .slice(0, 40);
+  const hits = tokens.filter((t) => hay.includes(t)).length;
+  if (hits < 2) {
+    return {
+      relevant: false,
+      direction: "unclear",
+      confidence: 0.25,
+      reason: "Heuristic fallback: little overlap with the contract rules.",
+      trade_hint: "wait",
+    };
+  }
+  return {
+    relevant: true,
+    direction: "unclear",
+    confidence: Math.min(0.45, 0.25 + hits * 0.03),
+    reason:
+      "Heuristic fallback (LLM unavailable). Headline overlaps the contract but direction was not scored — wait.",
+    trade_hint: "wait",
   };
 }

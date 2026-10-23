@@ -132,8 +132,10 @@ export async function POST(
       whenDays: plan.recency_days,
     });
 
+    // Prefer live Google News first (fast, no embed key). Neon fills gaps.
+    const liveNews = await liveNewsPromise;
     const neonBatches = await Promise.all(
-      queries.slice(0, 3).map((q) => searchNeonByQuery(q, cutoff, TOP_K_PER_QUERY))
+      queries.slice(0, 2).map((q) => searchNeonByQuery(q, cutoff, TOP_K_PER_QUERY))
     );
     const neonHits: NewsHit[] = [];
     const seenNeon = new Set<string>();
@@ -146,11 +148,7 @@ export async function POST(
       }
     }
 
-    const liveNews = await liveNewsPromise;
     const candidateMap = new Map<string, NewsHit>();
-    for (const hit of neonHits) {
-      candidateMap.set(hit.headline.toLowerCase(), hit);
-    }
     for (const item of liveNews) {
       if (item.published_at) {
         const t = Date.parse(item.published_at);
@@ -167,6 +165,11 @@ export async function POST(
         news_platform: item.news_platform,
         published_at: item.published_at,
       });
+    }
+    for (const hit of neonHits) {
+      const key = hit.headline.toLowerCase();
+      if (candidateMap.has(key)) continue;
+      candidateMap.set(key, hit);
     }
 
     const candidates = [...candidateMap.values()]
@@ -255,6 +258,7 @@ export async function POST(
       stance: verdictResult.stance,
       confidence: verdictResult.confidence,
       summary: verdictResult.summary,
+      drivers: verdictResult.drivers ?? [],
     };
 
     const planOut = {
@@ -287,6 +291,7 @@ export async function POST(
       background,
       verdict,
       plan: planOut,
+      provider: verdictResult.provider,
       message,
     });
   } catch (error) {

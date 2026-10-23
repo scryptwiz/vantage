@@ -9,6 +9,8 @@ export interface MarketMeta {
   event_slug?: string;
   event_title?: string;
   group_item_title?: string;
+  /** Market open / create time from the venue (Gamma createdAt). */
+  start_date?: string;
   resolution_date?: string;
   resolution_source?: string;
   yes_price: number;
