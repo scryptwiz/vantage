@@ -3,7 +3,7 @@
   "headline": "Reveal what you'd otherwise miss.",
   "support": "The same real-world event shows up on several venues different wording, deadlines, fees, and liquidity. A price gap can be an edge… or a false signal.",
   "primaryCta": { "label": "See intelligence", "href": "/intelligence" },
-  "secondaryCta": { "label": "Inspect a live gap", "href": "/events/uk-snap-election" },
+  "secondaryCta": { "label": "Inspect a live gap", "href": "/intelligence" },
   "promise": "Intelligence first. Understand every venue, then decide where to act.",
   "gaps": [
     {
@@ -12,7 +12,7 @@
       "question": "Polymarket jumped. Kalshi barely moved. Arb?",
       "reveal": "Rule trap. Polymarket keys off dissolution language; Kalshi needs a confirmed 2026 polling date via BBC/Reuters. Same politics headline — not the same contract.",
       "verdict": "false_signal",
-      "href": "/events/uk-snap-election",
+      "href": "/intelligence?category=politics",
       "spread": "11 pts"
     },
     {
@@ -21,7 +21,7 @@
       "question": "Polymarket 71%. Kalshi 62%. After fees?",
       "reveal": "Partially real. Fees and depth eat some edge, but residual divergence still sits above noise — worth research, not blind arb.",
       "verdict": "research",
-      "href": "/events/fed-cut-june",
+      "href": "/intelligence?category=economy",
       "spread": "9 pts"
     },
     {
@@ -30,7 +30,7 @@
       "question": "AP call vs Congress convening — comparable?",
       "reveal": "Related, not equivalent. Election-night calls can diverge from who actually holds the majority when Congress seats. Match class matters before size.",
       "verdict": "related",
-      "href": "/events/midterms-house",
+      "href": "/intelligence?category=politics",
       "spread": "8 pts"
     }
   ],

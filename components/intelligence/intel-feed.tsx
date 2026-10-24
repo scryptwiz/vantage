@@ -28,10 +28,8 @@ function marketHref(item: LiveMarketCase, eventSlug?: string | null): string {
 }
 
 function endsInLine(item: LiveMarketCase): string | null {
-  // Board only lists open markets — never call a past endDate "Ended".
-  return formatEndsIn(item.end_at, Date.now(), {
-    stillOpen: !item.closed,
-  });
+  // Board is open-only — always treat as stillOpen so we never show "Ended".
+  return formatEndsIn(item.end_at, Date.now(), { stillOpen: true });
 }
 
 function EndsInCell({ label }: { label: string | null }) {

@@ -58,8 +58,9 @@ export function formatMarketDateShort(iso: string | null | undefined): string | 
  * Polymarket-style relative end copy for the markets list.
  * e.g. "Ends in 1 hr", "Ends in 5 days", "Ends in about 1 month"
  *
- * Open markets with a past endDate stay open on Polymarket until resolved —
- * never label those "Ended". Missing end → no label.
+ * The intelligence board only lists open/active markets. A past endDate is a
+ * soft schedule (trading continues until resolution) — never label those
+ * "Ended". Missing end → "Open" when listed as still open, otherwise null.
  */
 export function formatEndsIn(
   iso: string | null | undefined,
@@ -67,12 +68,14 @@ export function formatEndsIn(
   opts?: { stillOpen?: boolean }
 ): string | null {
   const endMs = parseMarketEndMs(iso);
-  if (endMs == null) return null;
+  if (endMs == null) {
+    return opts?.stillOpen ? "Open" : null;
+  }
 
   const diff = endMs - nowMs;
   if (diff <= 0) {
-    // Still listed as open/active — endDate is a soft schedule, not settlement.
-    if (opts?.stillOpen) return "Open";
+    // Soft schedule past; still tradable until venue settles.
+    if (opts?.stillOpen !== false) return "Open";
     return "Ended";
   }
 
