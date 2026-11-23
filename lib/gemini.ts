@@ -1,7 +1,10 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import {
+  IMPACT_BATCH_SYSTEM_INSTRUCTION,
   IMPACT_SYSTEM_INSTRUCTION,
+  buildImpactBatchUserPrompt,
   buildImpactUserPrompt,
+  parseImpactBatchJson,
   parseImpactJson,
   type ImpactScore,
 } from "@/lib/impact-prompt";
@@ -35,7 +38,73 @@ function sleep(ms: number) {
 }
 
 const EMBED_GAP_MS = 400;
-const IMPACT_GAP_MS = 1200;
+const MODEL_GAP_MS = 400;
+const EMBED_TIMEOUT_MS = 8_000;
+/** One shot, then a single fast fallback. A timeout must not start another model. */
+const PLAN_TIMEOUT_MS = 10_000;
+const IMPACT_TIMEOUT_MS = 16_000;
+const VERDICT_TIMEOUT_MS = 10_000;
+
+const RETRYABLE_GEMINI =
+  /503|429|404|high demand|not found|fetch failed|ECONNRESET|ETIMEDOUT|unavailable|quota/i;
+const ABORTED_GEMINI = /abort|timeout|timed out/i;
+
+function modelLadder(): string[] {
+  const preferred = impactModelId();
+  // 3.6 often 503s under load — don't walk it unless it is the configured model.
+  const fallback = /lite/i.test(preferred)
+    ? "gemini-3.5-flash"
+    : "gemini-3.5-flash-lite";
+  return [preferred, fallback].filter((id, index, all) => all.indexOf(id) === index);
+}
+
+async function generateJson(opts: {
+  systemInstruction: string;
+  userPrompt: string;
+  timeoutMs: number;
+  maxOutputTokens: number;
+}): Promise<string> {
+  const genAI = getClient();
+  const models = modelLadder();
+  let lastError: unknown;
+
+  for (let attempt = 0; attempt < models.length; attempt++) {
+    const modelId = models[attempt]!;
+    if (attempt > 0) await sleep(MODEL_GAP_MS);
+    const attemptStarted = Date.now();
+    try {
+      const model = genAI.getGenerativeModel({
+        model: modelId,
+        systemInstruction: opts.systemInstruction,
+        generationConfig: {
+          temperature: 0.2,
+          responseMimeType: "application/json",
+          maxOutputTokens: opts.maxOutputTokens,
+        },
+      });
+      const result = await model.generateContent(opts.userPrompt, {
+        timeout: opts.timeoutMs,
+      });
+      return result.response.text();
+    } catch (error) {
+      lastError = error;
+      const message = error instanceof Error ? error.message : String(error);
+      const failedFast = Date.now() - attemptStarted < 3_000;
+      // A slow failure must not start another model — that is what hits the 60s limit.
+      if (
+        ABORTED_GEMINI.test(message) ||
+        !RETRYABLE_GEMINI.test(message) ||
+        !failedFast
+      ) {
+        throw error;
+      }
+    }
+  }
+
+  throw lastError instanceof Error
+    ? lastError
+    : new Error("Gemini request failed");
+}
 
 export async function embedTexts(texts: string[]): Promise<number[][]> {
   const genAI = getClient();
@@ -45,10 +114,13 @@ export async function embedTexts(texts: string[]): Promise<number[][]> {
   for (let i = 0; i < texts.length; i++) {
     if (i > 0) await sleep(EMBED_GAP_MS);
     const trimmed = texts[i]!.slice(0, 8000).trim() || " ";
-    const result = await model.embedContent({
-      content: { role: "user", parts: [{ text: trimmed }] },
-      outputDimensionality: 768,
-    } as Parameters<typeof model.embedContent>[0]);
+    const result = await model.embedContent(
+      {
+        content: { role: "user", parts: [{ text: trimmed }] },
+        outputDimensionality: 768,
+      } as Parameters<typeof model.embedContent>[0],
+      { timeout: EMBED_TIMEOUT_MS }
+    );
     const values = result.embedding.values;
     if (!values?.length) {
       throw new Error("Gemini embedding returned empty vector");
@@ -74,140 +146,58 @@ export async function scoreNewsImpactWithGemini(input: {
   asOfDate?: string | null;
   newsPublishedAt?: string | null;
 }): Promise<ImpactScore> {
-  const genAI = getClient();
-  const preferred = impactModelId();
-  const models = [
-    preferred,
-    "gemini-3.6-flash",
-    "gemini-3.5-flash",
-    "gemini-3.5-flash-lite",
-  ].filter((id, i, arr) => arr.indexOf(id) === i);
+  const text = await generateJson({
+    systemInstruction: IMPACT_SYSTEM_INSTRUCTION,
+    userPrompt: buildImpactUserPrompt(input),
+    timeoutMs: IMPACT_TIMEOUT_MS,
+    maxOutputTokens: 512,
+  });
+  return parseImpactJson(text);
+}
 
-  const userPrompt = buildImpactUserPrompt(input);
-  let lastError: unknown;
-
-  for (let attempt = 0; attempt < models.length; attempt++) {
-    const modelId = models[attempt]!;
-    if (attempt > 0) await sleep(IMPACT_GAP_MS);
-    try {
-      const model = genAI.getGenerativeModel({
-        model: modelId,
-        systemInstruction: IMPACT_SYSTEM_INSTRUCTION,
-        generationConfig: {
-          temperature: 0.2,
-          responseMimeType: "application/json",
-        },
-      });
-      const result = await model.generateContent(userPrompt);
-      return parseImpactJson(result.response.text());
-    } catch (error) {
-      lastError = error;
-      const message = error instanceof Error ? error.message : String(error);
-      if (
-        !/503|429|404|high demand|not found|fetch failed|ECONNRESET|ETIMEDOUT|unavailable|quota/i.test(
-          message
-        )
-      ) {
-        throw error;
-      }
-    }
-  }
-
-  throw lastError instanceof Error
-    ? lastError
-    : new Error("Gemini impact scoring failed");
+export async function scoreNewsImpactsWithGemini(input: {
+  marketHeadline: string;
+  marketRules: string;
+  yesLabel?: string | null;
+  noLabel?: string | null;
+  marketKind?: string | null;
+  asOfDate?: string | null;
+  news: Array<{
+    headline: string;
+    summary: string;
+    publishedAt?: string | null;
+  }>;
+}): Promise<ImpactScore[]> {
+  if (input.news.length === 0) return [];
+  const text = await generateJson({
+    systemInstruction: IMPACT_BATCH_SYSTEM_INSTRUCTION,
+    userPrompt: buildImpactBatchUserPrompt(input),
+    timeoutMs: IMPACT_TIMEOUT_MS,
+    maxOutputTokens: 1600,
+  });
+  return parseImpactBatchJson(text, input.news.length);
 }
 
 export async function scoreMarketVerdictWithGemini(
   input: Parameters<typeof buildVerdictUserPrompt>[0]
 ): Promise<MarketVerdict> {
-  const genAI = getClient();
-  const preferred = impactModelId();
-  const models = [
-    preferred,
-    "gemini-3.6-flash",
-    "gemini-3.5-flash",
-    "gemini-3.5-flash-lite",
-  ].filter((id, i, arr) => arr.indexOf(id) === i);
-
-  const userPrompt = buildVerdictUserPrompt(input);
-  let lastError: unknown;
-
-  for (let attempt = 0; attempt < models.length; attempt++) {
-    const modelId = models[attempt]!;
-    if (attempt > 0) await sleep(IMPACT_GAP_MS);
-    try {
-      const model = genAI.getGenerativeModel({
-        model: modelId,
-        systemInstruction: VERDICT_SYSTEM_INSTRUCTION,
-        generationConfig: {
-          temperature: 0.2,
-          responseMimeType: "application/json",
-        },
-      });
-      const result = await model.generateContent(userPrompt);
-      return parseVerdictJson(result.response.text());
-    } catch (error) {
-      lastError = error;
-      const message = error instanceof Error ? error.message : String(error);
-      if (
-        !/503|429|404|high demand|not found|fetch failed|ECONNRESET|ETIMEDOUT|unavailable|quota/i.test(
-          message
-        )
-      ) {
-        throw error;
-      }
-    }
-  }
-
-  throw lastError instanceof Error
-    ? lastError
-    : new Error("Gemini verdict scoring failed");
+  const text = await generateJson({
+    systemInstruction: VERDICT_SYSTEM_INSTRUCTION,
+    userPrompt: buildVerdictUserPrompt(input),
+    timeoutMs: VERDICT_TIMEOUT_MS,
+    maxOutputTokens: 700,
+  });
+  return parseVerdictJson(text);
 }
 
 export async function planEvidenceWithGemini(
   input: Parameters<typeof buildEvidencePlanUserPrompt>[0]
 ): Promise<EvidencePlan> {
-  const genAI = getClient();
-  const preferred = impactModelId();
-  const models = [
-    preferred,
-    "gemini-3.6-flash",
-    "gemini-3.5-flash",
-    "gemini-3.5-flash-lite",
-  ].filter((id, i, arr) => arr.indexOf(id) === i);
-
-  const userPrompt = buildEvidencePlanUserPrompt(input);
-  let lastError: unknown;
-
-  for (let attempt = 0; attempt < models.length; attempt++) {
-    const modelId = models[attempt]!;
-    if (attempt > 0) await sleep(IMPACT_GAP_MS);
-    try {
-      const model = genAI.getGenerativeModel({
-        model: modelId,
-        systemInstruction: EVIDENCE_PLAN_SYSTEM_INSTRUCTION,
-        generationConfig: {
-          temperature: 0.2,
-          responseMimeType: "application/json",
-        },
-      });
-      const result = await model.generateContent(userPrompt);
-      return parseEvidencePlanJson(result.response.text());
-    } catch (error) {
-      lastError = error;
-      const message = error instanceof Error ? error.message : String(error);
-      if (
-        !/503|429|404|high demand|not found|fetch failed|ECONNRESET|ETIMEDOUT|unavailable|quota/i.test(
-          message
-        )
-      ) {
-        throw error;
-      }
-    }
-  }
-
-  throw lastError instanceof Error
-    ? lastError
-    : new Error("Gemini evidence planning failed");
+  const text = await generateJson({
+    systemInstruction: EVIDENCE_PLAN_SYSTEM_INSTRUCTION,
+    userPrompt: buildEvidencePlanUserPrompt(input),
+    timeoutMs: PLAN_TIMEOUT_MS,
+    maxOutputTokens: 700,
+  });
+  return parseEvidencePlanJson(text);
 }

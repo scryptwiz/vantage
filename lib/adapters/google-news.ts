@@ -80,6 +80,7 @@ export async function searchGoogleNews(
         "User-Agent":
           "VantagePredictionMarket/1.0 (intel-news; contact=local-dev)",
       },
+      signal: AbortSignal.timeout(7_000),
       next: { revalidate: 0 },
     });
     if (!res.ok) return [];

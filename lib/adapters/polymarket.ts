@@ -319,6 +319,7 @@ async function fetchGammaMarketByConditionIds(
   const url = `https://gamma-api.polymarket.com/markets?condition_ids=${encodeURIComponent(conditionId)}&limit=1`;
   const res = await fetch(url, {
     headers: { Accept: "application/json" },
+    signal: AbortSignal.timeout(8_000),
     next: { revalidate: GAMMA_CACHE_SECONDS },
   });
   if (!res.ok) {
@@ -340,6 +341,7 @@ export async function fetchPolymarketMarketInEvent(
   const url = `https://gamma-api.polymarket.com/events?slug=${encodeURIComponent(slug)}`;
   const res = await fetch(url, {
     headers: { Accept: "application/json" },
+    signal: AbortSignal.timeout(8_000),
     next: { revalidate: GAMMA_CACHE_SECONDS },
   });
   if (!res.ok) {
@@ -366,6 +368,7 @@ async function fetchClobMarketByConditionId(
   const url = `https://clob.polymarket.com/markets/${encodeURIComponent(conditionId)}`;
   const res = await fetch(url, {
     headers: { Accept: "application/json" },
+    signal: AbortSignal.timeout(8_000),
     next: { revalidate: GAMMA_CACHE_SECONDS },
   });
   if (res.status === 404) return null;
@@ -374,6 +377,23 @@ async function fetchClobMarketByConditionId(
   }
   const data = (await res.json()) as ClobMarket;
   return normaliseClobMarket(data);
+}
+
+async function lookupOrNull<T>(task: () => Promise<T | null>): Promise<T | null> {
+  try {
+    return await task();
+  } catch (error) {
+    const name = error instanceof Error ? error.name : "";
+    const message = error instanceof Error ? error.message : String(error);
+    if (
+      name === "TimeoutError" ||
+      name === "AbortError" ||
+      /abort|timeout|timed out/i.test(message)
+    ) {
+      return null;
+    }
+    throw error;
+  }
 }
 
 /**
@@ -388,16 +408,18 @@ async function fetchPolymarketMarketByConditionIdUncached(
   const id = conditionId.trim();
   if (!id) return null;
 
-  const fromGamma = await fetchGammaMarketByConditionIds(id);
+  const fromGamma = await lookupOrNull(() => fetchGammaMarketByConditionIds(id));
   if (fromGamma) return fromGamma;
 
   const eventSlug = opts?.eventSlug?.trim();
   if (eventSlug) {
-    const fromEvent = await fetchPolymarketMarketInEvent(id, eventSlug);
+    const fromEvent = await lookupOrNull(() =>
+      fetchPolymarketMarketInEvent(id, eventSlug)
+    );
     if (fromEvent) return fromEvent;
   }
 
-  return fetchClobMarketByConditionId(id);
+  return lookupOrNull(() => fetchClobMarketByConditionId(id));
 }
 
 const loadCachedMarket = unstable_cache(

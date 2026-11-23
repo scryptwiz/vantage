@@ -98,6 +98,76 @@ Score the trading impact on ${yes} vs ${no}. Soft leans are OK when evidence is 
 Return JSON only.`;
 }
 
+export const IMPACT_BATCH_SYSTEM_INSTRUCTION = `${IMPACT_SYSTEM_INSTRUCTION}
+
+You are scoring SEVERAL news items against the SAME contract in one pass.
+Return one JSON object only:
+{
+  "impacts": [
+    {
+      "index": number,
+      "relevant": boolean,
+      "direction": "yes" | "no" | "unclear",
+      "confidence": number,
+      "reason": string,
+      "trade_hint": string
+    }
+  ]
+}
+Rules:
+- Include exactly one impacts[] entry per news item.
+- index must match the item number in the prompt.
+- Apply the same trading rules independently to each item. Do not copy one item's lean onto another.`;
+
+export function buildImpactBatchUserPrompt(input: {
+  marketHeadline: string;
+  marketRules: string;
+  yesLabel?: string | null;
+  noLabel?: string | null;
+  marketKind?: string | null;
+  asOfDate?: string | null;
+  news: Array<{
+    headline: string;
+    summary: string;
+    publishedAt?: string | null;
+  }>;
+}): string {
+  const yes = input.yesLabel?.trim() || "Yes";
+  const no = input.noLabel?.trim() || "No";
+  const items = input.news
+    .map((item, index) => {
+      const summary = item.summary.trim();
+      const thinBody =
+        !summary ||
+        summary.toLowerCase() === item.headline.trim().toLowerCase() ||
+        summary.length < 80;
+      return `### News ${index}
+Headline: ${item.headline}
+Published (if known): ${item.publishedAt?.trim() || "unknown"}
+Summary / excerpt:
+${summary.slice(0, 700) || "(none — use headline only)"}
+${thinBody ? "(Body is thin; use facts stated in the headline.)" : ""}`;
+    })
+    .join("\n\n");
+
+  return `## Contract
+Question: ${input.marketHeadline}
+YES side → direction "yes": ${yes}
+NO side → direction "no": ${no}
+Category hint (optional): ${input.marketKind?.trim() || "n/a"}
+As of (UTC): ${input.asOfDate?.trim() || "n/a"}
+
+## Resolution rules (source of truth for what settles — not a bar for "must be courtroom-proven" to lean)
+${input.marketRules.slice(0, 2500) || "(none provided — be conservative)"}
+
+## News items
+${items}
+
+## Task
+Score each news item's trading impact on ${yes} vs ${no}. Soft leans are OK when evidence is incomplete but useful. Ignore pretrained world knowledge beyond this prompt.
+Return JSON only, with impacts[index] aligned to each news item.`;
+}
+
 export function parseImpactJson(raw: string): ImpactScore {
   let parsed: Partial<ImpactScore>;
   try {
@@ -125,6 +195,53 @@ export function parseImpactJson(raw: string): ImpactScore {
     reason: String(parsed.reason ?? "").slice(0, 600),
     trade_hint: String(parsed.trade_hint ?? "").slice(0, 120),
   };
+}
+
+const EMPTY_IMPACT: ImpactScore = {
+  relevant: false,
+  direction: "unclear",
+  confidence: 0,
+  reason: "No score returned for this headline.",
+  trade_hint: "wait",
+};
+
+/** Align a batched model response to the candidate list. Missing rows stay empty. */
+export function parseImpactBatchJson(raw: string, count: number): ImpactScore[] {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    const match = raw.match(/\{[\s\S]*\}|\[[\s\S]*\]/);
+    if (!match) throw new Error("Impact model response was not JSON");
+    parsed = JSON.parse(match[0]);
+  }
+
+  const list = Array.isArray(parsed)
+    ? parsed
+    : parsed &&
+        typeof parsed === "object" &&
+        Array.isArray((parsed as { impacts?: unknown }).impacts)
+      ? (parsed as { impacts: unknown[] }).impacts
+      : count === 1
+        ? [parsed]
+        : null;
+  if (!list) throw new Error("Impact batch response missing impacts");
+
+  const byIndex = new Map<number, ImpactScore>();
+  list.forEach((item, position) => {
+    if (!item || typeof item !== "object") return;
+    const row = item as { index?: unknown };
+    const index =
+      typeof row.index === "number" && Number.isInteger(row.index)
+        ? row.index
+        : position;
+    if (index < 0 || index >= count || byIndex.has(index)) return;
+    byIndex.set(index, parseImpactJson(JSON.stringify(item)));
+  });
+
+  return Array.from({ length: count }, (_, index) => {
+    return byIndex.get(index) ?? EMPTY_IMPACT;
+  });
 }
 
 /** Cap confidence when the news body is too thin for a firm lean. */

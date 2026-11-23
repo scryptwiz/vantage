@@ -8,7 +8,7 @@ import { sql } from "@/lib/db";
 import { sanitizeNewsQueries } from "@/lib/evidence-plan-prompt";
 import { planMarketEvidence } from "@/lib/evidence-planner";
 import { embedTexts, toVectorLiteral } from "@/lib/gemini";
-import { scoreNewsImpact } from "@/lib/impact-scorer";
+import { scoreNewsImpacts } from "@/lib/impact-scorer";
 import { resolveOutcomeLabels } from "@/lib/outcome-labels";
 import { scoreMarketVerdict } from "@/lib/verdict-scorer";
 
@@ -19,7 +19,6 @@ export const maxDuration = 60;
 const SIMILARITY_FLOOR = 0.28;
 const TOP_K_PER_QUERY = 3;
 const MAX_CANDIDATES = 4;
-const IMPACT_CONCURRENCY = 2;
 
 type NewsHit = {
   id: string;
@@ -36,7 +35,12 @@ async function searchNeonByQuery(
   cutoffIso: string,
   limit: number
 ): Promise<NewsHit[]> {
-  const [embedding] = await embedTexts([query]);
+  let embedding: number[] | undefined;
+  try {
+    [embedding] = await embedTexts([query]);
+  } catch {
+    return [];
+  }
   if (!embedding?.length) return [];
   const lit = toVectorLiteral(embedding);
   const db = sql();
@@ -132,11 +136,15 @@ export async function POST(
       whenDays: plan.recency_days,
     });
 
-    // Prefer live Google News first (fast, no embed key). Neon fills gaps.
-    const liveNews = await liveNewsPromise;
-    const neonBatches = await Promise.all(
-      queries.slice(0, 2).map((q) => searchNeonByQuery(q, cutoff, TOP_K_PER_QUERY))
-    );
+    // Live Google News and Neon search overlap. Scoring is one batched call.
+    const [liveNews, neonBatches] = await Promise.all([
+      liveNewsPromise,
+      Promise.all(
+        queries
+          .slice(0, 2)
+          .map((q) => searchNeonByQuery(q, cutoff, TOP_K_PER_QUERY))
+      ),
+    ]);
     const neonHits: NewsHit[] = [];
     const seenNeon = new Set<string>();
     for (const batch of neonBatches) {
@@ -194,22 +202,25 @@ export async function POST(
       news_platform: string;
     };
 
-    const impacts: ImpactRow[] = [];
+    const scored = await scoreNewsImpacts({
+      marketHeadline,
+      marketRules,
+      yesLabel: outcomeLabels.yesLabel,
+      noLabel: outcomeLabels.noLabel,
+      marketKind: plan.market_kind,
+      asOfDate,
+      news: candidates.map((news) => ({
+        headline: news.headline,
+        summary: news.summary,
+        publishedAt: news.published_at ?? null,
+      })),
+    });
 
-    async function scoreOne(news: NewsHit): Promise<ImpactRow | null> {
-      const impact = await scoreNewsImpact({
-        marketHeadline,
-        marketRules,
-        newsHeadline: news.headline,
-        newsSummary: news.summary,
-        yesLabel: outcomeLabels.yesLabel,
-        noLabel: outcomeLabels.noLabel,
-        marketKind: plan.market_kind,
-        asOfDate,
-        newsPublishedAt: news.published_at ?? null,
-      });
-      if (!impact.relevant) return null;
-      return {
+    const impacts: ImpactRow[] = [];
+    scored.forEach((impact, index) => {
+      if (!impact.relevant) return;
+      const news = candidates[index]!;
+      impacts.push({
         direction: impact.direction,
         confidence: impact.confidence,
         reason: impact.reason,
@@ -219,16 +230,8 @@ export async function POST(
         news_headline: news.headline,
         news_url: news.news_url,
         news_platform: news.news_platform,
-      };
-    }
-
-    for (let i = 0; i < candidates.length; i += IMPACT_CONCURRENCY) {
-      const chunk = candidates.slice(i, i + IMPACT_CONCURRENCY);
-      const rows = await Promise.all(chunk.map(scoreOne));
-      for (const row of rows) {
-        if (row) impacts.push(row);
-      }
-    }
+      });
+    });
 
     const background = await wikiPromise;
 

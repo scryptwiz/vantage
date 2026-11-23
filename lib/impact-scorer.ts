@@ -1,11 +1,18 @@
-import { scoreNewsImpactWithGemini } from "@/lib/gemini";
+import {
+  scoreNewsImpactsWithGemini,
+  scoreNewsImpactWithGemini,
+} from "@/lib/gemini";
 import {
   applyThinBodyConfidenceCap,
   heuristicImpactScore,
   type ImpactDirection,
   type ImpactScore,
 } from "@/lib/impact-prompt";
-import { isOllamaReachable, scoreNewsImpactWithOllama } from "@/lib/ollama";
+import {
+  isOllamaReachable,
+  scoreNewsImpactsWithOllama,
+  scoreNewsImpactWithOllama,
+} from "@/lib/ollama";
 
 export type { ImpactDirection, ImpactScore };
 
@@ -89,6 +96,89 @@ export async function scoreNewsImpact(input: {
   try {
     const score = await scoreNewsImpactWithGemini(input);
     return wrap(score, "gemini");
+  } catch {
+    return heuristic();
+  }
+}
+
+type NewsImpactItem = {
+  headline: string;
+  summary: string;
+  publishedAt?: string | null;
+};
+
+/**
+ * Score every candidate headline in one model call.
+ * Separate calls were blowing the analyze function deadline.
+ */
+export async function scoreNewsImpacts(input: {
+  marketHeadline: string;
+  marketRules: string;
+  yesLabel?: string | null;
+  noLabel?: string | null;
+  marketKind?: string | null;
+  asOfDate?: string | null;
+  news: NewsImpactItem[];
+}): Promise<Array<ImpactScore & { provider: "gemini" | "ollama" | "heuristic" }>> {
+  if (input.news.length === 0) return [];
+
+  const force =
+    process.env.IMPACT_PROVIDER?.trim().toLowerCase() === "ollama"
+      ? "ollama"
+      : process.env.IMPACT_PROVIDER?.trim().toLowerCase() === "gemini"
+        ? "gemini"
+        : "auto";
+
+  const finish = (
+    scores: ImpactScore[],
+    provider: "gemini" | "ollama" | "heuristic"
+  ) =>
+    scores.map((score, index) => {
+      const news = input.news[index]!;
+      return {
+        ...applyThinBodyConfidenceCap(score, news.headline, news.summary),
+        provider,
+      };
+    });
+
+  const heuristic = () =>
+    finish(
+      input.news.map((news) =>
+        heuristicImpactScore({
+          marketHeadline: input.marketHeadline,
+          marketRules: input.marketRules,
+          newsHeadline: news.headline,
+          newsSummary: news.summary,
+        })
+      ),
+      "heuristic"
+    );
+
+  if (force === "ollama") {
+    try {
+      return finish(await scoreNewsImpactsWithOllama(input), "ollama");
+    } catch {
+      return heuristic();
+    }
+  }
+
+  if (force !== "gemini") {
+    try {
+      return finish(await scoreNewsImpactsWithGemini(input), "gemini");
+    } catch (error) {
+      if (!isGeminiCapacityError(error)) return heuristic();
+      const reachable = await isOllamaReachable();
+      if (!reachable) return heuristic();
+      try {
+        return finish(await scoreNewsImpactsWithOllama(input), "ollama");
+      } catch {
+        return heuristic();
+      }
+    }
+  }
+
+  try {
+    return finish(await scoreNewsImpactsWithGemini(input), "gemini");
   } catch {
     return heuristic();
   }

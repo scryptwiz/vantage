@@ -84,6 +84,18 @@ function wikiHeaders(): HeadersInit {
   };
 }
 
+async function wikiGet(url: string): Promise<Response | null> {
+  try {
+    return await fetch(url, {
+      headers: wikiHeaders(),
+      signal: AbortSignal.timeout(5_000),
+      next: { revalidate: 0 },
+    });
+  } catch {
+    return null;
+  }
+}
+
 /** Outcome labels that are dates, Yes/No, placeholders — not wiki entities. */
 export function isThinGroupLabel(label: string | null | undefined): boolean {
   const raw = label?.trim() ?? "";
@@ -270,11 +282,8 @@ async function searchTitles(query: string, limit = MAX_PAGES): Promise<string[]>
   url.searchParams.set("srnamespace", "0");
   url.searchParams.set("format", "json");
 
-  const res = await fetch(url.toString(), {
-    headers: wikiHeaders(),
-    next: { revalidate: 0 },
-  });
-  if (!res.ok) return [];
+  const res = await wikiGet(url.toString());
+  if (!res?.ok) return [];
 
   const data = (await res.json()) as {
     query?: { search?: Array<{ title?: string }> };
@@ -289,11 +298,8 @@ async function searchTitles(query: string, limit = MAX_PAGES): Promise<string[]>
 async function fetchPageSummary(title: string): Promise<WikipediaPage | null> {
   const encoded = encodeURIComponent(title.replace(/ /g, "_"));
   const url = `https://en.wikipedia.org/api/rest_v1/page/summary/${encoded}`;
-  const res = await fetch(url, {
-    headers: wikiHeaders(),
-    next: { revalidate: 0 },
-  });
-  if (res.status === 404) return null;
+  const res = await wikiGet(url);
+  if (!res || res.status === 404) return null;
   if (!res.ok) return null;
 
   const data = (await res.json()) as {
