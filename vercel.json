@@ -8,6 +8,9 @@
     },
     "app/api/ingest/rss/route.ts": {
       "maxDuration": 60
+    },
+    "app/api/ingest/social/route.ts": {
+      "maxDuration": 60
     }
   }
 }

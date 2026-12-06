@@ -2,7 +2,7 @@
 
 Markets/trades are **not** stored in Neon. Neon holds **news** (+ embeddings) for on-demand intelligence. Analyze also pulls **Wikipedia** background on demand (not stored).
 
-Requires `.env.local`: `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `CRON_SECRET`, `GEMINI_API_KEY`.
+Requires `.env.local`: `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `CRON_SECRET`, `GEMINI_API_KEY`. Optional: `X_BEARER_TOKEN` (skips X feeds if unset). Reddit ingest is deferred.
 
 ## Migrate
 
@@ -34,10 +34,17 @@ Expect `"stored": false`.
 
 ## 2. News → Neon (preferred: one call)
 
-RSS upsert + embed pending rows:
+RSS + X upsert, then embed pending rows:
 
 ```bash
 curl -s -X POST 'http://localhost:3000/api/ingest/news?limit=24' \
+  -H "Authorization: Bearer $CRON_SECRET"
+```
+
+X only (recent search):
+
+```bash
+curl -s -X POST 'http://localhost:3000/api/ingest/social' \
   -H "Authorization: Bearer $CRON_SECRET"
 ```
 
@@ -49,7 +56,7 @@ Repo secrets (Settings → Secrets and variables → Actions):
 
 | Secret | Example |
 |--------|---------|
-| `APP_URL` | `https://your-app.vercel.app` (no trailing slash) |
+| `APP_URL` | Final production host only, e.g. `https://vantage-intellig.vercel.app` (https, no trailing slash, no path). Avoid alias domains that 307 elsewhere. |
 | `CRON_SECRET` | Same value as Vercel `CRON_SECRET` |
 
 Then Actions → **Ingest news** → **Run workflow** to smoke-test.

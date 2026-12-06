@@ -1,4 +1,5 @@
 import { fetchAllowlistedRss } from "@/lib/adapters/rss";
+import { fetchAllowlistedX } from "@/lib/adapters/x";
 import { assertCronAuthorized } from "@/lib/cron-auth";
 import { upsertUnifiedEvents } from "@/lib/events-store";
 import { embedPendingNews } from "@/lib/news-embed";
@@ -7,8 +8,9 @@ export const runtime = "nodejs";
 export const maxDuration = 120;
 
 /**
- * Combined news pipeline: RSS upsert then embed pending rows.
+ * Combined news pipeline: RSS + X upsert, then embed pending rows.
  * Prefer this for cron: one call keeps the corpus searchable.
+ * Reddit is deferred until OAuth credentials are available.
  */
 export async function POST(request: Request) {
   const unauthorized = assertCronAuthorized(request);
@@ -21,7 +23,13 @@ export async function POST(request: Request) {
       24
     );
 
-    const { events, feeds } = await fetchAllowlistedRss();
+    const [rss, x] = await Promise.all([
+      fetchAllowlistedRss(),
+      fetchAllowlistedX(),
+    ]);
+
+    const events = [...rss.events, ...x.events];
+    const feeds = [...rss.feeds, ...x.feeds];
     const upsert = await upsertUnifiedEvents(events);
     const embed = await embedPendingNews(embedLimit);
     const feedErrors = feeds.filter((f) => !f.ok);
@@ -30,6 +38,8 @@ export async function POST(request: Request) {
       ok: true,
       source: "news",
       fetched: events.length,
+      fetched_rss: rss.events.length,
+      fetched_x: x.events.length,
       feeds,
       feed_errors: feedErrors.length,
       inserted: upsert.inserted,
