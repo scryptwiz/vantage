@@ -4,14 +4,18 @@ export type VenueId =
   | "opinion"
   | "jupiter"
   | "predict"
+  | "kash"
   | "world";
 
-/** Venues shown in the terminal. World is listed but not yet integrated. */
-export type TerminalVenue = "polymarket" | "jupiter" | "predict" | "world";
+/** Venues shown in the terminal. Kash / World are listed but not yet integrated. */
+export type TerminalVenue = "polymarket" | "jupiter" | "predict" | "kash" | "world";
+
+/** Live integrated venues (Kash + World are proposed/planned only). */
+export type LiveTerminalVenue = Exclude<TerminalVenue, "kash" | "world">;
 
 /** One market row from any venue, normalised for the Markets list and Radar. */
 export interface VenueMarket {
-  venue: Exclude<TerminalVenue, "world">;
+  venue: LiveTerminalVenue;
   id: string;
   title: string;
   subtitle: string | null;
@@ -26,7 +30,7 @@ export interface VenueMarket {
   href: string;
   externalUrl: string | null;
   /** Other venues listing the same contract (matched by Polymarket conditionId). */
-  alsoOn: Array<Exclude<TerminalVenue, "world">>;
+  alsoOn: Array<LiveTerminalVenue>;
   conditionId: string | null;
 }
 

@@ -4,9 +4,13 @@ import { IntelFilters } from "@/components/intelligence/intel-filters";
 import { MarketsInfinite } from "@/components/intelligence/markets-infinite";
 import { MarketsSkeleton } from "@/components/intelligence/markets-skeleton";
 import { SearchMarketsInfinite } from "@/components/intelligence/search-markets-infinite";
+import { VENUE_NAMES } from "@/components/venues/venue-logo";
 import { VenueMarketList } from "@/components/venues/venue-market-list";
 import { VenueStrip } from "@/components/venues/venue-strip";
-import { listJupiterMarkets } from "@/lib/adapters/jupiter";
+import {
+  listJupiterMarkets,
+  searchJupiterMarkets,
+} from "@/lib/adapters/jupiter";
 import { listPmAmmMarkets } from "@/lib/adapters/pm-amm";
 import {
   MARKET_CATEGORIES,
@@ -124,19 +128,45 @@ async function JupiterResults({ category }: { category: MarketCategory | "all" }
   );
 }
 
-async function PredictResults() {
+async function PredictResults({ query }: { query?: string }) {
+  const q = (query ?? "").trim().toLowerCase();
   const [markets, mirrors] = await Promise.all([
-    listPmAmmMarkets(30),
+    listPmAmmMarkets(q ? 80 : 30),
     listMirroredMarkets(),
   ]);
   const byPda = new Map(mirrors.map((m) => [m.market_pda, m]));
   const rows = markets
     .map((m) => pmAmmToVenue(m, byPda.get(m.pda)))
+    .filter((m) => {
+      if (!q) return true;
+      const hay = `${m.title} ${m.subtitle ?? ""}`.toLowerCase();
+      return hay.includes(q);
+    })
     .sort((a, b) => Number(b.alsoOn.length) - Number(a.alsoOn.length));
   return (
     <VenueMarketList
       markets={rows}
-      empty="No open PREDICT markets on devnet yet. Launch one from any Polymarket case."
+      empty={
+        q
+          ? `No PREDICT markets match “${query?.trim()}”.`
+          : "No open PREDICT markets on devnet yet. Launch one from any Polymarket case."
+      }
+    />
+  );
+}
+
+async function JupiterSearchResults({ query }: { query: string }) {
+  const q = query.trim();
+  const markets =
+    q.length >= 2
+      ? await searchJupiterMarkets(q, 40)
+      : (await listJupiterMarkets({ limit: 40 })).filter((m) =>
+          m.title.toLowerCase().includes(q.toLowerCase())
+        );
+  return (
+    <VenueMarketList
+      markets={markets.map(jupiterToVenue)}
+      empty={`No Jupiter markets match “${q}”.`}
     />
   );
 }
@@ -175,7 +205,7 @@ export default async function MarketsPage({
           </div>
           {searching ? (
             <p className="min-w-40 font-mono text-xs text-muted-foreground">
-              Open markets · Polymarket
+              Open markets · {VENUE_NAMES[venue]}
             </p>
           ) : venue === "polymarket" ? (
             <Suspense
@@ -193,7 +223,9 @@ export default async function MarketsPage({
           ) : null}
         </div>
         <div className="mt-3">
-          <VenueStrip active={venue} />
+          <Suspense fallback={null}>
+            <VenueStrip active={venue} />
+          </Suspense>
         </div>
         {venue !== "predict" ? (
           <div className="mt-3">
@@ -205,8 +237,16 @@ export default async function MarketsPage({
           </div>
         ) : null}
       </div>
-      {searching ? (
-        <SearchMarketsInfinite key={q} query={q} />
+      {searching && venue === "polymarket" ? (
+        <SearchMarketsInfinite key={`poly-${q}`} query={q} />
+      ) : searching && venue === "jupiter" ? (
+        <Suspense key={`jup-q-${q}`} fallback={<MarketsSkeleton />}>
+          <JupiterSearchResults query={q} />
+        </Suspense>
+      ) : searching && venue === "predict" ? (
+        <Suspense key={`pred-q-${q}`} fallback={<MarketsSkeleton />}>
+          <PredictResults query={q} />
+        </Suspense>
       ) : venue === "jupiter" ? (
         <Suspense key={`jup-${category}`} fallback={<MarketsSkeleton />}>
           <JupiterResults category={category} />

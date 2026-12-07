@@ -1,11 +1,12 @@
 import { cn } from "@/lib/utils";
 import type { TerminalVenue } from "@/types/market";
 
-const STYLES: Record<TerminalVenue, { mark: string; className: string }> = {
-  polymarket: { mark: "P", className: "bg-[#2E5CFF] text-white" },
-  jupiter: { mark: "J", className: "bg-[#C7F284] text-[#0B1B12]" },
-  predict: { mark: "0|1", className: "bg-[#F4F1E8] text-[#0F7B5F] text-[9px]" },
-  world: { mark: "W", className: "bg-gradient-to-br from-[#FF7A59] via-[#9B5CFF] to-[#36C5F0] text-white" },
+const LOGOS: Record<TerminalVenue, { src: string; alt: string }> = {
+  polymarket: { src: "/venues/polymarket.png", alt: "Polymarket" },
+  jupiter: { src: "/venues/jupiter.svg", alt: "Jupiter" },
+  predict: { src: "/venues/predict.svg", alt: "PREDICT" },
+  kash: { src: "/venues/kash.svg", alt: "Kash" },
+  world: { src: "/venues/world.svg", alt: "World" },
 };
 
 export function VenueLogo({
@@ -15,18 +16,16 @@ export function VenueLogo({
   venue: TerminalVenue;
   className?: string;
 }) {
-  const s = STYLES[venue];
+  const logo = LOGOS[venue];
   return (
-    <span
-      aria-hidden
-      className={cn(
-        "inline-flex size-7 shrink-0 items-center justify-center font-mono text-xs font-semibold",
-        s.className,
-        className
-      )}
-    >
-      {s.mark}
-    </span>
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={logo.src}
+      alt={logo.alt}
+      width={28}
+      height={28}
+      className={cn("size-7 shrink-0 rounded-[6px]", className)}
+    />
   );
 }
 
@@ -34,5 +33,6 @@ export const VENUE_NAMES: Record<TerminalVenue, string> = {
   polymarket: "Polymarket",
   jupiter: "Jupiter",
   predict: "PREDICT",
+  kash: "Kash",
   world: "World",
 };

@@ -1,8 +1,6 @@
-import Link from "next/link";
 import { Suspense } from "react";
 import { MarketSearch } from "@/components/shell/market-search";
 import { TapeStrip } from "@/components/shell/tape-strip";
-import { TerminalNav } from "@/components/shell/terminal-nav";
 import { ConnectWalletButton } from "@/components/solana/connect-wallet-button";
 import { Input } from "@/components/ui/input";
 import type { TapeItem } from "@/types/market";
@@ -11,29 +9,20 @@ function SearchFallback() {
   return (
     <Input
       type="search"
-      placeholder="Search Polymarket"
-      aria-label="Search Polymarket markets"
+      placeholder="Search markets"
+      aria-label="Search markets"
       className="h-8 w-40 border-border bg-muted/40 text-xs md:w-56"
       disabled
     />
   );
 }
 
+/** Slim top bar — primary nav lives in the sidebar. */
 export function AppHeader({ tape }: { tape: TapeItem[] }) {
   return (
     <header className="sticky top-0 z-20 border-b border-border bg-card/95 backdrop-blur-sm">
-      <div className="flex h-12 items-center gap-3 px-3 md:px-4">
-        <Link
-          href="/intelligence"
-          className="shrink-0 text-lg font-semibold tracking-tight text-signal"
-        >
-          Vantage
-        </Link>
-
-        <TerminalNav />
-
+      <div className="flex h-12 items-center gap-3 pr-3 pl-12 md:px-4">
         <TapeStrip items={tape} />
-
         <div className="ml-auto flex items-center gap-3">
           <Suspense fallback={<SearchFallback />}>
             <MarketSearch />

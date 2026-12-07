@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
+import { mapAnchorError } from "@pm-amm/sdk";
 import { sql } from "@/lib/db";
+import { parseMarketEndMs } from "@/lib/format-market-time";
 import { getMarketCaseById } from "@/lib/intel-live";
 import { signingPmAmm } from "@/lib/pm-amm/client";
 import { getAuthority } from "@/lib/solana/authority";
@@ -9,7 +11,10 @@ import { getMirrorByConditionId } from "@/lib/venues";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-const MIN_DURATION_SECS = 300;
+/** Program rejects duration ≤ 300s (exclusive lower bound). */
+const MIN_DURATION_SECS = 301;
+/** Prefer a usable trading window when Polymarket end is past or unknown. */
+const DEFAULT_DURATION_SECS = 7 * 24 * 3600;
 const MAX_DURATION_SECS = 365 * 24 * 3600;
 
 function truncateBytes(text: string, max: number): string {
@@ -20,10 +25,25 @@ function truncateBytes(text: string, max: number): string {
   return `${out.trimEnd()}…`;
 }
 
-function mirrorName(m: { headline: string; event_title: string | null; group_item_title: string | null }) {
+function mirrorName(m: {
+  headline: string;
+  event_title: string | null;
+  group_item_title: string | null;
+}) {
   const base =
-    m.event_title && m.group_item_title ? `${m.event_title}: ${m.group_item_title}` : m.headline;
+    m.event_title && m.group_item_title
+      ? `${m.event_title}: ${m.group_item_title}`
+      : m.headline;
   return truncateBytes(base.replace(/\s+/g, " ").trim(), 64);
+}
+
+/** Map Polymarket end → pm-AMM lifetime. Past/unknown ends get a 7d demo window. */
+function durationFromEnd(endAt: string | null | undefined): number {
+  const endMs = parseMarketEndMs(endAt);
+  if (endMs == null) return DEFAULT_DURATION_SECS;
+  const remaining = Math.floor((endMs - Date.now()) / 1000);
+  if (remaining < MIN_DURATION_SECS) return DEFAULT_DURATION_SECS;
+  return Math.min(MAX_DURATION_SECS, remaining);
 }
 
 export async function POST(request: Request) {
@@ -87,22 +107,16 @@ export async function POST(request: Request) {
     );
   }
 
-  const endMs = market.end_at ? Date.parse(market.end_at) : NaN;
-  if (!Number.isFinite(endMs)) {
-    return NextResponse.json(
-      { ok: false, error: "Market has no scheduled end date to mirror" },
-      { status: 409 }
-    );
-  }
-  const durationSecs = Math.min(
-    MAX_DURATION_SECS,
-    Math.max(MIN_DURATION_SECS, Math.floor((endMs - Date.now()) / 1000))
+  const durationSecs = durationFromEnd(market.end_at);
+  const initialPriceBps = Math.min(
+    9900,
+    Math.max(100, Math.round(market.yes_price * 10_000))
   );
-  const initialPriceBps = Math.min(9900, Math.max(100, Math.round(market.yes_price * 10_000)));
+  // Default 0 — authority often has SOL but no mUSDC (faucet capped).
   const depositUsdc =
     body.depositUsdc != null
       ? Math.max(0, Number(body.depositUsdc) || 0)
-      : Number(process.env.MIRROR_DEPOSIT_USDC ?? 50);
+      : Number(process.env.MIRROR_DEPOSIT_USDC ?? 0);
   const name = mirrorName(market);
 
   let created: { marketId: number; marketPda: string; signature: string };
@@ -114,10 +128,14 @@ export async function POST(request: Request) {
       depositUsdc: depositUsdc > 0 ? depositUsdc : undefined,
     });
   } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e);
-    const hint = /insufficient|0x1\b|debit an account/i.test(msg)
-      ? "Authority wallet needs devnet SOL and mUSDC"
-      : msg.slice(0, 200);
+    const mapped = mapAnchorError(e);
+    const raw = e instanceof Error ? e.message : String(e);
+    const hint =
+      mapped?.name === "InvalidDuration"
+        ? "PREDICT rejected the market duration — try another contract"
+        : /insufficient|0x1\b|debit an account|could not find account/i.test(raw)
+          ? "Authority wallet needs devnet SOL and mUSDC (or set MIRROR_DEPOSIT_USDC=0)"
+          : mapped?.msg ?? raw.slice(0, 200);
     return NextResponse.json({ ok: false, error: hint }, { status: 502 });
   }
 
@@ -140,5 +158,6 @@ export async function POST(request: Request) {
     marketPda: created.marketPda,
     signature: created.signature,
     explorerUrl: explorerTxUrl(created.signature),
+    durationSecs,
   });
 }

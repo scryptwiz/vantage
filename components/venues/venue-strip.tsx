@@ -1,20 +1,41 @@
+"use client";
+
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { VENUE_NAMES, VenueLogo } from "@/components/venues/venue-logo";
 import { cn } from "@/lib/utils";
 import type { TerminalVenue } from "@/types/market";
 
-const CARDS: Array<{ venue: TerminalVenue; note: string; planned?: boolean }> = [
+const CARDS: Array<{
+  venue: TerminalVenue;
+  note: string;
+  planned?: boolean;
+  proposed?: boolean;
+}> = [
   { venue: "polymarket", note: "Market venue · Polygon" },
   { venue: "jupiter", note: "Market venue · Solana" },
   { venue: "predict", note: "pm-AMM · Solana devnet" },
+  { venue: "kash", note: "Proposed", proposed: true },
   { venue: "world", note: "Planned", planned: true },
 ];
 
+function venueHref(venue: TerminalVenue, q: string) {
+  const params = new URLSearchParams();
+  if (venue !== "polymarket") params.set("venue", venue);
+  if (q) params.set("q", q);
+  const qs = params.toString();
+  return qs ? `/intelligence?${qs}` : "/intelligence";
+}
+
 export function VenueStrip({ active }: { active: TerminalVenue }) {
+  const searchParams = useSearchParams();
+  const q = (searchParams.get("q") ?? "").trim();
+
   return (
-    <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
       {CARDS.map((card) => {
         const selected = card.venue === active;
+        const disabled = card.planned || card.proposed;
         const body = (
           <>
             <VenueLogo venue={card.venue} />
@@ -33,11 +54,15 @@ export function VenueStrip({ active }: { active: TerminalVenue }) {
           selected
             ? "border-signal/60 bg-signal/10"
             : "border-border bg-card/40 hover:border-signal/40",
-          card.planned && "cursor-not-allowed opacity-60 hover:border-border"
+          disabled && "cursor-not-allowed opacity-60 hover:border-border"
         );
-        if (card.planned) {
+        if (disabled) {
           return (
-            <div key={card.venue} className={className} title="Integration planned">
+            <div
+              key={card.venue}
+              className={className}
+              title={card.proposed ? "Proposed integration" : "Integration planned"}
+            >
               {body}
             </div>
           );
@@ -45,7 +70,7 @@ export function VenueStrip({ active }: { active: TerminalVenue }) {
         return (
           <Link
             key={card.venue}
-            href={card.venue === "polymarket" ? "/intelligence" : `/intelligence?venue=${card.venue}`}
+            href={venueHref(card.venue, q)}
             scroll={false}
             className={className}
           >

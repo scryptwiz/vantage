@@ -2,12 +2,33 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
+import { VENUE_NAMES } from "@/components/venues/venue-logo";
 import { Input } from "@/components/ui/input";
+import type { LiveTerminalVenue } from "@/types/market";
 
 const DEBOUNCE_MS = 450;
 
+function parseLiveVenue(raw: string | null): LiveTerminalVenue {
+  return raw === "jupiter" || raw === "predict" ? raw : "polymarket";
+}
+
+function intelligenceHref(opts: {
+  venue: LiveTerminalVenue;
+  q?: string;
+  category?: string | null;
+}) {
+  const params = new URLSearchParams();
+  if (opts.venue !== "polymarket") params.set("venue", opts.venue);
+  if (opts.q) params.set("q", opts.q);
+  if (opts.category && opts.category !== "all") {
+    params.set("category", opts.category);
+  }
+  const qs = params.toString();
+  return qs ? `/intelligence?${qs}` : "/intelligence";
+}
+
 /**
- * Drives list replacement on /intelligence via ?q=.
+ * Drives list replacement on /intelligence via ?q=, scoped to the active venue tab.
  * Local input is source of truth while typing; URL updates are debounced
  * so fast keystrokes are never wiped by a stale router sync.
  */
@@ -16,6 +37,10 @@ export function MarketSearch() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const urlQ = searchParams.get("q") ?? "";
+  const onBoard = pathname === "/intelligence";
+  const venue = parseLiveVenue(onBoard ? searchParams.get("venue") : null);
+  const category = onBoard ? searchParams.get("category") : null;
+  const venueLabel = VENUE_NAMES[venue];
 
   const [query, setQuery] = useState(urlQ);
   const [pending, startTransition] = useTransition();
@@ -44,16 +69,20 @@ export function MarketSearch() {
 
     if (trimmed.length >= 1) {
       startTransition(() => {
-        router.push(`/intelligence?q=${encodeURIComponent(trimmed)}`, {
-          scroll: false,
-        });
+        router.push(
+          intelligenceHref({ venue, q: trimmed }),
+          { scroll: false }
+        );
       });
       return;
     }
 
-    if (pathname === "/intelligence" && (searchParams.get("q") ?? "").trim()) {
+    if (onBoard && (searchParams.get("q") ?? "").trim()) {
       startTransition(() => {
-        router.replace("/intelligence", { scroll: false });
+        router.replace(
+          intelligenceHref({ venue, category }),
+          { scroll: false }
+        );
       });
     }
   }
@@ -62,10 +91,10 @@ export function MarketSearch() {
     if (debounceRef.current != null) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
       debounceRef.current = null;
-      if (!pathname.startsWith("/intelligence")) return;
       const trimmed = value.trim();
-      const onBoard = pathname === "/intelligence";
       const current = onBoard ? (searchParams.get("q") ?? "").trim() : "";
+      // From other pages, only navigate once there is a query.
+      if (!onBoard && !trimmed) return;
       if (onBoard && trimmed === current) {
         dirtyRef.current = false;
         lastPushedRef.current = trimmed;
@@ -90,7 +119,7 @@ export function MarketSearch() {
     lastPushedRef.current = "";
     setQuery("");
     startTransition(() => {
-      router.push("/intelligence", { scroll: false });
+      router.push(intelligenceHref({ venue, category }), { scroll: false });
     });
   }
 
@@ -98,8 +127,8 @@ export function MarketSearch() {
     <div className="relative flex items-center gap-1">
       <Input
         type="search"
-        placeholder="Search Polymarket"
-        aria-label="Search Polymarket markets"
+        placeholder={`Search ${venueLabel}`}
+        aria-label={`Search ${venueLabel} markets`}
         value={query}
         onChange={(e) => {
           const value = e.target.value;

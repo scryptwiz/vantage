@@ -1,41 +1,78 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { cn } from "@/lib/utils";
 
 const links = [
-  { href: "/intelligence", label: "Markets", match: "/intelligence" },
-  { href: "/radar", label: "Radar", match: "/radar" },
-  { href: "/ledger", label: "Ledger", match: "/ledger" },
-  { href: "/portfolio", label: "Portfolio", match: "/portfolio" },
+  { href: "/overview", label: "Overview", short: "Ov" },
+  { href: "/intelligence", label: "Markets", short: "Mk" },
+  { href: "/radar", label: "Radar", short: "Rd" },
+  { href: "/create", label: "Create market", short: "Cr" },
+  { href: "/intelligence?venue=predict", label: "My markets", short: "My" },
+  { href: "/portfolio", label: "Portfolio", short: "Pf" },
+  { href: "/ledger", label: "Verdict ledger", short: "Ld" },
 ] as const;
 
-export function TerminalNav() {
+function isActive(
+  pathname: string,
+  venue: string | null,
+  label: (typeof links)[number]["label"]
+): boolean {
+  if (label === "Create market")
+    return pathname === "/create" || pathname.startsWith("/create/");
+  if (label === "Overview") return pathname === "/overview";
+  if (label === "Radar") return pathname === "/radar" || pathname.startsWith("/radar/");
+  if (label === "Portfolio")
+    return pathname === "/portfolio" || pathname.startsWith("/portfolio/");
+  if (label === "Verdict ledger")
+    return pathname === "/ledger" || pathname.startsWith("/ledger/");
+  if (label === "My markets") {
+    return (
+      (pathname === "/intelligence" && venue === "predict") ||
+      pathname.startsWith("/intelligence/predict")
+    );
+  }
+  if (label === "Markets") {
+    if (pathname.startsWith("/intelligence/predict")) return false;
+    if (pathname === "/intelligence" && venue === "predict") return false;
+    return pathname === "/intelligence" || pathname.startsWith("/intelligence/");
+  }
+  return false;
+}
+
+export function TerminalNav({
+  onNavigate,
+  collapsed,
+  className,
+}: {
+  onNavigate?: () => void;
+  collapsed?: boolean;
+  className?: string;
+}) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const venue = searchParams.get("venue");
 
   return (
-    <nav aria-label="Primary" className="flex items-center gap-1">
+    <nav aria-label="Primary" className={cn("flex flex-col gap-0.5", className)}>
       {links.map((link) => {
-        const active =
-          pathname === link.match || pathname.startsWith(`${link.match}/`);
+        const active = isActive(pathname, venue, link.label);
         return (
           <Link
-            key={link.href}
+            key={link.label}
             href={link.href}
+            onClick={onNavigate}
+            title={link.label}
             className={cn(
-              "px-2.5 py-1 text-xs font-medium tracking-tight transition-colors",
+              "rounded-md text-sm tracking-tight transition-colors",
+              collapsed ? "px-2 py-2 text-center font-mono text-[10px] uppercase" : "px-3 py-2",
               active
-                ? "text-foreground"
-                : "text-muted-foreground hover:text-foreground"
+                ? "bg-signal/15 font-medium text-signal"
+                : "text-muted-foreground hover:bg-muted/40 hover:text-foreground"
             )}
           >
-            {link.label}
-            {active ? (
-              <span className="mt-0.5 block h-px bg-signal" aria-hidden />
-            ) : (
-              <span className="mt-0.5 block h-px bg-transparent" aria-hidden />
-            )}
+            {collapsed ? link.short : link.label}
           </Link>
         );
       })}

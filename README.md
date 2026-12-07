@@ -49,7 +49,7 @@ bun run dev
 | `LEDGER_AUTHORITY_PUBKEY` | Public mirror of the authority (display) |
 | `LEDGER_PROGRAM_ID` | Optional. Unset → Memo commitments |
 | `JUP_API_KEY` | Optional. Keyless Jupiter is ~0.5 rps |
-| `MIRROR_DEPOSIT_USDC` | Liquidity seeded on Launch (default 50) |
+| `MIRROR_DEPOSIT_USDC` | Liquidity seeded on Launch (default 0; needs mUSDC if > 0) |
 
 Fund the authority on [faucet.solana.com](https://faucet.solana.com) (devnet SOL)
 and claim test mUSDC from Portfolio or
