@@ -39,6 +39,10 @@ function unifiedToBoardCase(
     polymarket_url: polymarketTradeUrl(meta),
     closed: Boolean(meta?.closed),
     impacts: [],
+    one_hour_change: meta?.one_hour_change ?? null,
+    one_day_change: meta?.one_day_change ?? null,
+    volume_1wk: meta?.volume_1wk ?? null,
+    liquidity: meta?.liquidity ?? null,
   };
 }
 
@@ -124,7 +128,7 @@ const loadMarketsPageCached = unstable_cache(
       limit,
       category: category as MarketCategory | "all",
     }),
-  ["markets-board-open-only-v1"],
+  ["markets-board-open-only-v2"],
   { revalidate: 30 }
 );
 

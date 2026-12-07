@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { MarketSearch } from "@/components/shell/market-search";
 import { TapeStrip } from "@/components/shell/tape-strip";
 import { TerminalNav } from "@/components/shell/terminal-nav";
+import { ConnectWalletButton } from "@/components/solana/connect-wallet-button";
 import { Input } from "@/components/ui/input";
 import type { TapeItem } from "@/types/market";
 
@@ -44,6 +45,7 @@ export function AppHeader({ tape }: { tape: TapeItem[] }) {
             />
             <span className="text-up">LIVE</span>
           </div>
+          <ConnectWalletButton />
         </div>
       </div>
     </header>

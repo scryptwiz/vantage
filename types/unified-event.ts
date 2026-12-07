@@ -16,6 +16,10 @@ export interface MarketMeta {
   yes_price: number;
   no_price: number;
   volume_24h: number;
+  volume_1wk?: number;
+  /** Absolute YES price change over the last hour / day (0–1 scale). */
+  one_hour_change?: number;
+  one_day_change?: number;
   liquidity: number;
   spread: number;
   maker_fee?: number;

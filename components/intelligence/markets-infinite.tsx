@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
-import { IntelFeed } from "@/components/intelligence/intel-feed";
+import { IntelFeed, type AlsoOnMap } from "@/components/intelligence/intel-feed";
 import type { MarketEventGroup } from "@/lib/intel-live";
 
 const PAGE_SIZE = 12;
@@ -19,12 +19,14 @@ export function MarketsInfinite({
   initialOffset,
   initialHasMore,
   category,
+  alsoOn,
 }: {
   initialGroups: MarketEventGroup[];
   initialOffset: number;
   initialHasMore: boolean;
   category: string;
   preferLive?: boolean;
+  alsoOn?: AlsoOnMap;
 }) {
   // Parent remounts via key={category} when filters change — no prop-sync effect.
   const safeInitial = Array.isArray(initialGroups) ? initialGroups : [];
@@ -112,7 +114,7 @@ export function MarketsInfinite({
 
   return (
     <div className="flex flex-col">
-      <IntelFeed groups={list} />
+      <IntelFeed groups={list} alsoOn={alsoOn} />
       <div
         ref={sentinelRef}
         className="flex items-center justify-center px-4 py-8 md:px-6"

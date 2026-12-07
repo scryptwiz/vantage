@@ -5,6 +5,12 @@ import { CaseAnalyzeButton } from "@/components/intelligence/case-analyze-button
 import { CaseSkeleton } from "@/components/intelligence/case-skeleton";
 import { LiveTradesPanel } from "@/components/intelligence/live-trades-panel";
 import { PriceCards } from "@/components/intelligence/price-cards";
+import { ProbabilityChart } from "@/components/intelligence/probability-chart";
+import { TradePreview } from "@/components/intelligence/trade-preview";
+import { findJupiterByConditionId } from "@/lib/adapters/jupiter";
+import { getPmAmmMarkets } from "@/lib/adapters/pm-amm";
+import { fetchPriceHistory } from "@/lib/adapters/polymarket-clob";
+import { getMirrorByConditionId } from "@/lib/venues";
 import { categoryLabel } from "@/lib/classify-category";
 import { formatMarketDateTime } from "@/lib/format-market-time";
 import { getMarketCaseById } from "@/lib/intel-live";
@@ -28,6 +34,18 @@ async function TradeCase({
 
   const started = formatMarketDateTime(item.start_at);
   const ends = formatMarketDateTime(item.end_at);
+
+  const [history, jupiter, mirror] = await Promise.all([
+    fetchPriceHistory(item.clob_token_ids[0] ?? ""),
+    findJupiterByConditionId(
+      item.id,
+      item.event_title ?? item.headline
+    ).catch(() => null),
+    getMirrorByConditionId(item.id),
+  ]);
+  const mirrorMarket = mirror
+    ? (await getPmAmmMarkets([mirror.market_pda])).get(mirror.market_pda) ?? null
+    : null;
 
   return (
     <div className="flex flex-col lg:grid lg:min-h-[calc(100vh-3rem)] lg:grid-cols-[1.1fr_0.9fr]">
@@ -109,16 +127,11 @@ async function TradeCase({
           />
 
           <div className="mt-3 flex flex-wrap items-center gap-3">
-            {item.polymarket_url ? (
-              <a
-                href={item.polymarket_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center bg-signal px-3 py-2 font-mono text-[11px] uppercase tracking-wide text-signal-foreground transition-opacity hover:opacity-90"
-              >
-                Open on Polymarket →
-              </a>
-            ) : null}
+            <p className="font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
+              Listed on Polymarket
+              {jupiter ? " · Jupiter" : ""}
+              {mirror ? " · PREDICT devnet" : ""}
+            </p>
             {item.volume_24h != null && item.volume_24h > 0 ? (
               <p className="font-mono text-xs text-muted-foreground">
                 Vol 24h ·{" "}
@@ -126,6 +139,45 @@ async function TradeCase({
                   ? `${(item.volume_24h / 1000).toFixed(1)}K`
                   : item.volume_24h.toFixed(0)}
               </p>
+            ) : null}
+          </div>
+
+          <div className="mt-4 grid gap-3 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+            <ProbabilityChart points={history} />
+            {!item.closed ? (
+              <TradePreview
+                yesLabel={outcomeLabels.yesLabel}
+                noLabel={outcomeLabels.noLabel}
+                polymarket={{
+                  yesPrice: item.yes_price,
+                  noPrice: item.no_price,
+                  yesToken: item.clob_token_ids[0] ?? null,
+                  noToken: item.clob_token_ids[1] ?? null,
+                  url: item.polymarket_url,
+                }}
+                jupiter={
+                  jupiter
+                    ? {
+                        marketId: jupiter.marketId,
+                        url: jupiter.url,
+                        buyYes: jupiter.buyYes,
+                        buyNo: jupiter.buyNo,
+                      }
+                    : null
+                }
+                predict={
+                  mirrorMarket && !mirrorMarket.resolved && mirrorMarket.secondsLeft > 0
+                    ? {
+                        pda: mirrorMarket.pda,
+                        price: mirrorMarket.price,
+                        url: mirrorMarket.url,
+                      }
+                    : null
+                }
+                launch={
+                  mirror ? null : { conditionId: item.id, eventSlug: item.event_slug }
+                }
+              />
             ) : null}
           </div>
         </div>

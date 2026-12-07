@@ -40,6 +40,10 @@ export type LiveMarketCase = {
   /** Closed, inactive, or price-settled — hide analyze. */
   closed: boolean;
   impacts: LiveImpact[];
+  one_hour_change?: number | null;
+  one_day_change?: number | null;
+  volume_1wk?: number | null;
+  liquidity?: number | null;
 };
 
 export type MarketEventGroup = {
@@ -149,5 +153,9 @@ export async function getMarketCaseById(
     polymarket_url: polymarketTradeUrl(meta),
     closed: Boolean(meta.closed) || settled,
     impacts: [],
+    one_hour_change: meta.one_hour_change ?? null,
+    one_day_change: meta.one_day_change ?? null,
+    volume_1wk: meta.volume_1wk ?? null,
+    liquidity: meta.liquidity ?? null,
   };
 }

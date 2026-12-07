@@ -185,7 +185,7 @@ export async function scoreMarketVerdictWithGemini(
     systemInstruction: VERDICT_SYSTEM_INSTRUCTION,
     userPrompt: buildVerdictUserPrompt(input),
     timeoutMs: VERDICT_TIMEOUT_MS,
-    maxOutputTokens: 700,
+    maxOutputTokens: 1100,
   });
   return parseVerdictJson(text);
 }

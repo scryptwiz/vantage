@@ -13,6 +13,42 @@ function pct(price: number | null): string {
   return `${Math.round(price * 100)}¢`;
 }
 
+const VENUE_LABEL: Record<string, string> = {
+  polymarket: "Polymarket",
+  jupiter: "Jupiter",
+  predict: "PREDICT devnet",
+};
+
+export type AlsoOnMap = Record<string, string[]>;
+
+function VenueTag({ alsoOn }: { alsoOn?: string[] }) {
+  const venues = ["polymarket", ...(alsoOn ?? [])];
+  return (
+    <span className="font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
+      {venues.map((v) => VENUE_LABEL[v] ?? v).join(" / ")}
+    </span>
+  );
+}
+
+function Change1h({ value }: { value?: number | null }) {
+  if (value == null || !Number.isFinite(value) || Math.abs(value) < 0.001) {
+    return null;
+  }
+  const pts = value * 100;
+  return (
+    <span
+      className={cn(
+        "ml-1.5 font-mono text-[10px] tabular-nums",
+        pts > 0 ? "text-up" : "text-down"
+      )}
+      title="1h change"
+    >
+      {pts > 0 ? "+" : ""}
+      {pts.toFixed(1)}
+    </span>
+  );
+}
+
 function formatVol(volume: number | null): string {
   if (volume == null || !Number.isFinite(volume) || volume <= 0) return "—";
   if (volume >= 1_000_000) return `${(volume / 1_000_000).toFixed(1)}M`;
@@ -54,12 +90,15 @@ const COL =
 function SubMarketRow({
   item,
   eventSlug,
+  alsoOn,
 }: {
   item: LiveMarketCase;
   eventSlug?: string | null;
+  alsoOn?: AlsoOnMap;
 }) {
   const label = item.group_item_title || item.headline;
   const ends = endsInLine(item);
+  const extra = alsoOn?.[item.id.toLowerCase()];
   return (
     <Link
       href={marketHref(item, eventSlug)}
@@ -70,6 +109,7 @@ function SubMarketRow({
     >
       <div className="min-w-0">
         <p className="truncate text-sm tracking-tight text-foreground">{label}</p>
+        {extra?.length ? <VenueTag alsoOn={extra} /> : null}
         {ends ? (
           <div className="mt-0.5 md:hidden">
             <EndsInCell label={ends} />
@@ -85,6 +125,7 @@ function SubMarketRow({
           Yes
         </span>
         {pct(item.yes_price)}
+        <Change1h value={item.one_hour_change} />
       </p>
       <p className="font-mono text-sm tabular-nums text-down md:text-right">
         <span className="mr-2 text-[10px] uppercase text-muted-foreground md:hidden">
@@ -100,12 +141,22 @@ function SubMarketRow({
   );
 }
 
-function EventGroup({ group }: { group: MarketEventGroup }) {
+function EventGroup({
+  group,
+  alsoOn,
+}: {
+  group: MarketEventGroup;
+  alsoOn?: AlsoOnMap;
+}) {
   const markets = Array.isArray(group.markets) ? group.markets : [];
   const multi = markets.length > 1;
   const [open, setOpen] = useState(false);
 
   if (markets.length === 0) return null;
+
+  const groupAlsoOn = [
+    ...new Set(markets.flatMap((m) => alsoOn?.[m.id.toLowerCase()] ?? [])),
+  ];
 
   if (!multi) {
     const only = markets[0]!;
@@ -123,6 +174,7 @@ function EventGroup({ group }: { group: MarketEventGroup }) {
             <p className="truncate text-sm font-medium tracking-tight">
               {group.event_title}
             </p>
+            <VenueTag alsoOn={groupAlsoOn} />
             {ends ? (
               <div className="mt-0.5 md:hidden">
                 <EndsInCell label={ends} />
@@ -137,6 +189,7 @@ function EventGroup({ group }: { group: MarketEventGroup }) {
           </div>
           <p className="font-mono text-sm tabular-nums text-up md:text-right">
             {pct(only.yes_price)}
+            <Change1h value={only.one_hour_change} />
           </p>
           <p className="font-mono text-sm tabular-nums text-down md:text-right">
             {pct(only.no_price)}
@@ -172,7 +225,7 @@ function EventGroup({ group }: { group: MarketEventGroup }) {
             {group.event_title}
           </p>
           <p className="mt-0.5 font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
-            {markets.length} outcomes
+            <VenueTag alsoOn={groupAlsoOn} /> · {markets.length} outcomes
             {firstEnds ? (
               <span className="normal-case tracking-normal">
                 {" "}
@@ -200,7 +253,7 @@ function EventGroup({ group }: { group: MarketEventGroup }) {
         <ul className="divide-y divide-border/70 border-t border-border/70 bg-muted/20">
           {markets.map((m) => (
             <li key={m.id}>
-              <SubMarketRow item={m} eventSlug={group.event_slug} />
+              <SubMarketRow item={m} eventSlug={group.event_slug} alsoOn={alsoOn} />
             </li>
           ))}
         </ul>
@@ -212,10 +265,13 @@ function EventGroup({ group }: { group: MarketEventGroup }) {
 export function IntelFeed({
   groups,
   cases,
+  alsoOn,
 }: {
   groups?: MarketEventGroup[] | null;
   /** @deprecated prefer groups — kept for flat fallback */
   cases?: LiveMarketCase[] | null;
+  /** Lowercased conditionId → other venues listing the same contract. */
+  alsoOn?: AlsoOnMap;
 }) {
   let resolved: MarketEventGroup[] = [];
 
@@ -271,7 +327,7 @@ export function IntelFeed({
       </div>
       <ul>
         {resolved.map((g) => (
-          <EventGroup key={g.event_id} group={g} />
+          <EventGroup key={g.event_id} group={g} alsoOn={alsoOn} />
         ))}
       </ul>
     </div>

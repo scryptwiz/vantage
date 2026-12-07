@@ -6,6 +6,9 @@ import { cn } from "@/lib/utils";
 
 const links = [
   { href: "/intelligence", label: "Markets", match: "/intelligence" },
+  { href: "/radar", label: "Radar", match: "/radar" },
+  { href: "/ledger", label: "Ledger", match: "/ledger" },
+  { href: "/portfolio", label: "Portfolio", match: "/portfolio" },
 ] as const;
 
 export function TerminalNav() {

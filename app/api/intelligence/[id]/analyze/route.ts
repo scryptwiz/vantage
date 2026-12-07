@@ -9,6 +9,7 @@ import { sanitizeNewsQueries } from "@/lib/evidence-plan-prompt";
 import { planMarketEvidence } from "@/lib/evidence-planner";
 import { embedTexts, toVectorLiteral } from "@/lib/gemini";
 import { scoreNewsImpacts } from "@/lib/impact-scorer";
+import { buildEvidence, commitVerdict } from "@/lib/ledger-records";
 import { resolveOutcomeLabels } from "@/lib/outcome-labels";
 import { scoreMarketVerdict } from "@/lib/verdict-scorer";
 
@@ -260,7 +261,27 @@ export async function POST(
       confidence: verdictResult.confidence,
       summary: verdictResult.summary,
       drivers: verdictResult.drivers ?? [],
+      analysis: verdictResult.analysis,
     };
+
+    const yesPrice = meta?.yes_price ?? null;
+    const ledger = await commitVerdict({
+      conditionId: meta?.contract_id ?? decodeURIComponent(conditionId),
+      eventSlug: meta?.event_slug ?? eventSlug,
+      headline: marketHeadline,
+      stance: verdict.stance,
+      confidence: verdict.confidence,
+      yesPrice,
+      evidence: buildEvidence({
+        conditionId: meta?.contract_id ?? decodeURIComponent(conditionId),
+        headline: marketHeadline,
+        asOf: asOf.toISOString(),
+        yesPrice,
+        verdict,
+        impacts,
+        background,
+      }),
+    });
 
     const thinEvidence =
       plan.evidence_mode === "thin" || plan.evidence_mode === "form_and_news";
@@ -286,6 +307,7 @@ export async function POST(
       impacts,
       background,
       verdict,
+      ledger,
       thin_evidence: thinEvidence,
       message,
     });

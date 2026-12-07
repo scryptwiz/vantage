@@ -1,44 +1,44 @@
 {
   "brand": "Vantage",
-  "headline": "Reveal what you'd otherwise miss.",
-  "support": "The same real-world event shows up on several venues different wording, deadlines, fees, and liquidity. A price gap can be an edge… or a false signal.",
-  "primaryCta": { "label": "See intelligence", "href": "/intelligence" },
-  "secondaryCta": { "label": "Inspect a live gap", "href": "/intelligence" },
-  "promise": "Intelligence first. Understand every venue, then decide where to act.",
+  "headline": "Intelligence across venues. Commitments on Solana.",
+  "support": "The same event trades on Polymarket, Jupiter, and PREDICT with different books, fees, and settlement. Vantage explains the move, compares execution, and commits every AI call to Solana so you can audit the track record.",
+  "primaryCta": { "label": "Open markets", "href": "/intelligence" },
+  "secondaryCta": { "label": "Verdict ledger", "href": "/ledger" },
+  "promise": "Research first. Trade on Solana when the edge is real.",
   "gaps": [
     {
-      "id": "uk",
-      "teaser": "11-point gap on a UK snap election",
-      "question": "Polymarket jumped. Kalshi barely moved. Arb?",
-      "reveal": "Rule trap. Polymarket keys off dissolution language; Kalshi needs a confirmed 2026 polling date via BBC/Reuters. Same politics headline — not the same contract.",
-      "verdict": "false_signal",
-      "href": "/intelligence?category=politics",
-      "spread": "11 pts"
-    },
-    {
-      "id": "fed",
-      "teaser": "9-point Fed cut disagreement",
-      "question": "Polymarket 71%. Kalshi 62%. After fees?",
-      "reveal": "Partially real. Fees and depth eat some edge, but residual divergence still sits above noise — worth research, not blind arb.",
+      "id": "radar",
+      "teaser": "A 9¢ gap across Polymarket and Jupiter",
+      "question": "Same conditionId. Different books. Where do you fill $100 of YES?",
+      "reveal": "Radar quotes every venue that lists the contract. Price gaps are not guaranteed arb — fees, settlement, and network differ — but the comparison is one click away.",
       "verdict": "research",
-      "href": "/intelligence?category=economy",
-      "spread": "9 pts"
+      "href": "/radar",
+      "spread": "Radar"
     },
     {
-      "id": "house",
-      "teaser": "House majority night-of vs seated",
-      "question": "AP call vs Congress convening — comparable?",
-      "reveal": "Related, not equivalent. Election-night calls can diverge from who actually holds the majority when Congress seats. Match class matters before size.",
-      "verdict": "related",
-      "href": "/intelligence?category=politics",
-      "spread": "8 pts"
+      "id": "ledger",
+      "teaser": "AI calls you can actually audit",
+      "question": "How do you know the model did not rewrite history after the market resolved?",
+      "reveal": "Analyze commits a sha256 of the evidence pack to Solana (Verdict Ledger program, or Memo until the program is deployed). Resolve cron scores Brier when Polymarket settles. The /ledger page is the public track record.",
+      "verdict": "actionable",
+      "href": "/ledger",
+      "spread": "Onchain"
+    },
+    {
+      "id": "predict",
+      "teaser": "Mirror a Polymarket market onto PREDICT",
+      "question": "Can you trade the same thesis on Solana today?",
+      "reveal": "Launch on Solana creates a pm-AMM market on PREDICT devnet seeded at the live Polymarket price. Connect a wallet in Portfolio, get test mUSDC, and sign the swap — confirmation lands on Solscan.",
+      "verdict": "actionable",
+      "href": "/portfolio",
+      "spread": "Devnet"
     }
   ],
   "loop": [
-    "Intelligence flags the move",
-    "Match classifies the contracts",
-    "Rules expose false gaps",
-    "Evidence explains why",
-    "You act on the venue — informed"
+    "Markets surfaces Polymarket · Jupiter · PREDICT",
+    "Case page shows history, quote, and structured intelligence",
+    "Analyze commits the call to Solana",
+    "Radar finds the cheapest fill across venues",
+    "Portfolio signs the PREDICT trade on-chain"
   ]
 }

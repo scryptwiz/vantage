@@ -1,11 +1,21 @@
 export type VerdictStance = "lean_yes" | "lean_no" | "stay_away";
 
+/** Desk-style breakdown shown as the "Market intelligence" table. */
+export type VerdictAnalysis = {
+  catalysts: string;
+  market_reaction: string;
+  counterthesis: string;
+  resolution_risk: string;
+  evidence_quality: string;
+};
+
 export type MarketVerdict = {
   stance: VerdictStance;
   confidence: number;
   summary: string;
   /** Headlines that drove the lean (empty when stay_away). */
   drivers: string[];
+  analysis: VerdictAnalysis;
 };
 
 export type VerdictNewsImpact = {
@@ -52,14 +62,27 @@ JSON schema:
   "stance": "lean_yes" | "lean_no" | "stay_away",
   "confidence": number,
   "summary": string,
-  "drivers": string[]
+  "drivers": string[],
+  "analysis": {
+    "catalysts": string,
+    "market_reaction": string,
+    "counterthesis": string,
+    "resolution_risk": string,
+    "evidence_quality": string
+  }
 }
 
 Field rules:
 - confidence 0–1.
 - summary: 2–3 short sentences for a trader — say the lean and the caveat. Informational, not financial advice.
 - drivers: for lean_yes / lean_no, list 1–3 news headlines from the scored impacts that justify the lean. Empty array for stay_away.
-- If stance is lean_yes or lean_no and drivers would be empty, use stay_away instead.`;
+- If stance is lean_yes or lean_no and drivers would be empty, use stay_away instead.
+- analysis: one short sentence each (max ~20 words), grounded only in the inputs above.
+  - catalysts: what upcoming or recent events could move this market.
+  - market_reaction: how the current price relates to the news (priced in, lagging, overreacting). Timing alone does not prove causation.
+  - counterthesis: the strongest case against your stance.
+  - resolution_risk: wording, source, timing or threshold details in the rules that could surprise a trader.
+  - evidence_quality: how strong, recent and direct the linked evidence is.`;
 
 export function buildVerdictUserPrompt(input: {
   marketHeadline: string;
@@ -158,6 +181,12 @@ export function parseVerdictJson(raw: string): MarketVerdict {
     finalStance = "stay_away";
   }
 
+  const rawAnalysis = (parsed as { analysis?: Partial<VerdictAnalysis> }).analysis ?? {};
+  const field = (key: keyof VerdictAnalysis, fallback: string) => {
+    const v = String(rawAnalysis[key] ?? "").trim().slice(0, 240);
+    return v || fallback;
+  };
+
   return {
     stance: finalStance,
     confidence: Number.isFinite(confidence)
@@ -165,6 +194,42 @@ export function parseVerdictJson(raw: string): MarketVerdict {
       : 0,
     summary: String(parsed.summary ?? "").slice(0, 800),
     drivers: finalStance === "stay_away" ? [] : drivers,
+    analysis: {
+      catalysts: field("catalysts", "No specific catalyst identified in the linked news."),
+      market_reaction: field("market_reaction", "Not enough data to judge how the price reacted."),
+      counterthesis: field("counterthesis", "Thin evidence; the market may already price this in."),
+      resolution_risk: field("resolution_risk", "Read the resolution source, time and threshold carefully."),
+      evidence_quality: field("evidence_quality", "Limited linked evidence."),
+    },
+  };
+}
+
+function heuristicAnalysis(input: {
+  impacts: VerdictNewsImpact[];
+  hasBackground: boolean;
+  stance: VerdictStance;
+}): VerdictAnalysis {
+  const n = input.impacts.length;
+  const top = input.impacts
+    .slice()
+    .sort((a, b) => b.confidence - a.confidence)[0];
+  return {
+    catalysts: top
+      ? `Latest linked headline: ${top.news_headline.slice(0, 120)}`
+      : "No dated catalyst found in recent news.",
+    market_reaction:
+      "Compare the 7-day price chart with the headline timing; timing alone does not establish causation.",
+    counterthesis:
+      input.stance === "stay_away"
+        ? "A fresh directional headline could create an edge quickly."
+        : "Liquidity, reversal risk and unlinked news can move the price against this lean.",
+    resolution_risk: "Check the resolution source, observation time and threshold in the rules.",
+    evidence_quality:
+      n === 0
+        ? input.hasBackground
+          ? "Background only — no direct news evidence."
+          : "No linked evidence."
+        : `${n} linked headline${n === 1 ? "" : "s"}; scored automatically.`,
   };
 }
 
@@ -173,6 +238,17 @@ export function heuristicVerdict(input: {
   impacts: VerdictNewsImpact[];
   hasBackground: boolean;
 }): MarketVerdict {
+  const core = heuristicStance(input);
+  return {
+    ...core,
+    analysis: heuristicAnalysis({ ...input, stance: core.stance }),
+  };
+}
+
+function heuristicStance(input: {
+  impacts: VerdictNewsImpact[];
+  hasBackground: boolean;
+}): Omit<MarketVerdict, "analysis"> {
   if (input.impacts.length === 0) {
     return {
       stance: "stay_away",

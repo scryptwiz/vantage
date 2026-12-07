@@ -1,0 +1,54 @@
+name: Resolve verdict ledger
+
+on:
+  schedule:
+    # Hourly UTC, offset from news ingest — settles verdicts + PREDICT mirrors on Solana
+    - cron: "20 * * * *"
+  workflow_dispatch:
+
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: POST /api/ledger/resolve
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          set -euo pipefail
+          if [ -z "${APP_URL:-}" ] || [ -z "${CRON_SECRET:-}" ]; then
+            echo "Missing APP_URL or CRON_SECRET repository secrets."
+            exit 1
+          fi
+          BASE="${APP_URL%/}"
+          ENDPOINT="${BASE}/api/ledger/resolve"
+          echo "Calling ${ENDPOINT}"
+          HTTP_CODE="$(
+            curl -sS -L --post301 --post302 \
+              -X POST "${ENDPOINT}" \
+              -H "Authorization: Bearer ${CRON_SECRET}" \
+              -H "Accept: application/json" \
+              --max-time 300 \
+              -o /tmp/resolve-response.json \
+              -w "%{http_code}"
+          )"
+          echo "HTTP ${HTTP_CODE}"
+          cat /tmp/resolve-response.json
+          echo
+          if [ "${HTTP_CODE}" -lt 200 ] || [ "${HTTP_CODE}" -ge 300 ]; then
+            exit 1
+          fi
+          python3 - <<'PY'
+          import json, sys
+          data = json.load(open("/tmp/resolve-response.json"))
+          if not data.get("ok"):
+              print("Resolve failed:", data, file=sys.stderr)
+              sys.exit(1)
+          print(
+              f"ok checked={data.get('checked')} "
+              f"verdicts={data.get('verdictsResolved')} "
+              f"mirrors={data.get('mirrorsResolved')} "
+              f"errors={len(data.get('errors') or [])}"
+          )
+          PY

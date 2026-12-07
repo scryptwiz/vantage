@@ -1,6 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import {
+  LedgerBadge,
+  type LedgerInfo,
+} from "@/components/intelligence/ledger-badge";
 import { cn } from "@/lib/utils";
 
 type LiveImpactResult = {
@@ -22,23 +26,61 @@ type WikiBackground = {
   thumbnail?: string | null;
 };
 
+type VerdictAnalysis = {
+  catalysts: string;
+  market_reaction: string;
+  counterthesis: string;
+  resolution_risk: string;
+  evidence_quality: string;
+};
+
 type MarketVerdict = {
   stance: "lean_yes" | "lean_no" | "stay_away" | string;
   confidence: number;
   summary: string;
   drivers?: string[];
+  analysis?: VerdictAnalysis;
 };
 
 type CachedAnalyze = {
   impacts: LiveImpactResult[];
   background: WikiBackground[];
   verdict: MarketVerdict | null;
+  ledger?: LedgerInfo | null;
   message: string | null;
   thinEvidence?: boolean;
 };
 
 function cacheKey(marketId: string, eventSlug?: string | null) {
-  return `vantage:analyze:v2:${marketId}:${eventSlug?.trim() || ""}`;
+  return `vantage:analyze:v3:${marketId}:${eventSlug?.trim() || ""}`;
+}
+
+const ANALYSIS_ROWS: Array<[keyof VerdictAnalysis, string]> = [
+  ["catalysts", "Key catalysts"],
+  ["market_reaction", "Market reaction"],
+  ["counterthesis", "Counterthesis"],
+  ["resolution_risk", "Resolution risk"],
+  ["evidence_quality", "Evidence quality"],
+];
+
+function IntelligenceTable({ analysis }: { analysis: VerdictAnalysis }) {
+  return (
+    <section className="border border-border bg-card/40">
+      <h3 className="border-b border-border px-3 py-2 font-mono text-[11px] uppercase tracking-wide text-signal">
+        Market intelligence
+      </h3>
+      <dl className="divide-y divide-border">
+        {ANALYSIS_ROWS.map(([key, label]) => (
+          <div key={key} className="grid grid-cols-[7.5rem_1fr] gap-3 px-3 py-2">
+            <dt className="text-xs font-semibold tracking-tight">{label}</dt>
+            <dd className="text-xs leading-relaxed text-muted-foreground">
+              {analysis[key]}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
 }
 
 function stanceStyle(
@@ -108,6 +150,7 @@ export function CaseAnalyzeButton({
   const [impacts, setImpacts] = useState<LiveImpactResult[]>([]);
   const [background, setBackground] = useState<WikiBackground[]>([]);
   const [verdict, setVerdict] = useState<MarketVerdict | null>(null);
+  const [ledger, setLedger] = useState<LedgerInfo | null>(null);
   const [thinEvidence, setThinEvidence] = useState(false);
 
   useEffect(() => {
@@ -118,6 +161,7 @@ export function CaseAnalyzeButton({
       setImpacts(cached.impacts ?? []);
       setBackground(cached.background ?? []);
       setVerdict(cached.verdict ?? null);
+      setLedger(cached.ledger ?? null);
       setMessage(cached.message ?? null);
       setThinEvidence(Boolean(cached.thinEvidence));
     } catch {
@@ -145,6 +189,7 @@ export function CaseAnalyzeButton({
         impacts?: LiveImpactResult[];
         background?: WikiBackground[];
         verdict?: MarketVerdict;
+        ledger?: LedgerInfo | null;
         thin_evidence?: boolean;
       } = {};
       try {
@@ -174,6 +219,7 @@ export function CaseAnalyzeButton({
         ? data.background
         : [];
       const nextVerdict = data.verdict ?? null;
+      const nextLedger = data.ledger ?? null;
       const nextThin = Boolean(data.thin_evidence);
       const nextMessage = userFacingMessage({
         linked: nextImpacts.length || data.linked || 0,
@@ -185,6 +231,7 @@ export function CaseAnalyzeButton({
       setImpacts(nextImpacts);
       setBackground(nextBackground);
       setVerdict(nextVerdict);
+      setLedger(nextLedger);
       setThinEvidence(nextThin);
       setMessage(nextMessage);
 
@@ -193,6 +240,7 @@ export function CaseAnalyzeButton({
           impacts: nextImpacts,
           background: nextBackground,
           verdict: nextVerdict,
+          ledger: nextLedger,
           message: nextMessage,
           thinEvidence: nextThin,
         };
@@ -268,6 +316,10 @@ export function CaseAnalyzeButton({
           </p>
         </div>
       ) : null}
+
+      {verdict && ledger ? <LedgerBadge ledger={ledger} /> : null}
+
+      {verdict?.analysis ? <IntelligenceTable analysis={verdict.analysis} /> : null}
 
       {background.length > 0 ? (
         <section className="border border-border bg-card/40">

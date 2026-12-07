@@ -1,4 +1,5 @@
 import { AppHeader } from "@/components/shell/app-header";
+import { SolanaWalletProvider } from "@/components/solana/wallet-provider";
 import { getTape } from "@/lib/data";
 
 export default function TerminalLayout({
@@ -9,11 +10,13 @@ export default function TerminalLayout({
   const tape = getTape();
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden">
-      <AppHeader tape={tape} />
-      <main className="min-h-0 flex-1 overflow-auto scrollbar-none bg-background">
-        <div className="min-h-full">{children}</div>
-      </main>
-    </div>
+    <SolanaWalletProvider>
+      <div className="flex h-dvh flex-col overflow-hidden">
+        <AppHeader tape={tape} />
+        <main className="min-h-0 flex-1 overflow-auto scrollbar-none bg-background">
+          <div className="min-h-full">{children}</div>
+        </main>
+      </div>
+    </SolanaWalletProvider>
   );
 }

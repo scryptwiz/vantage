@@ -1,4 +1,34 @@
-export type VenueId = "polymarket" | "kalshi" | "opinion";
+export type VenueId =
+  | "polymarket"
+  | "kalshi"
+  | "opinion"
+  | "jupiter"
+  | "predict"
+  | "world";
+
+/** Venues shown in the terminal. World is listed but not yet integrated. */
+export type TerminalVenue = "polymarket" | "jupiter" | "predict" | "world";
+
+/** One market row from any venue, normalised for the Markets list and Radar. */
+export interface VenueMarket {
+  venue: Exclude<TerminalVenue, "world">;
+  id: string;
+  title: string;
+  subtitle: string | null;
+  category: string;
+  yesPrice: number | null;
+  noPrice: number | null;
+  /** Absolute YES change over the last hour (0–1 scale), when the venue reports it. */
+  change1h: number | null;
+  volume24h: number | null;
+  endsAt: string | null;
+  /** In-app route for the case page. */
+  href: string;
+  externalUrl: string | null;
+  /** Other venues listing the same contract (matched by Polymarket conditionId). */
+  alsoOn: Array<Exclude<TerminalVenue, "world">>;
+  conditionId: string | null;
+}
 
 export type SectorId =
   | "all"

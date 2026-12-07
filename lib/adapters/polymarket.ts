@@ -31,6 +31,9 @@ type GammaMarket = {
   closed?: boolean;
   outcomePrices?: string | string[];
   volume24hr?: number;
+  volume1wk?: number;
+  oneHourPriceChange?: number;
+  oneDayPriceChange?: number;
   volumeNum?: number;
   volume?: number;
   liquidityNum?: number;
@@ -169,6 +172,13 @@ export function normalisePolymarketContract(
       yes_price: yes,
       no_price: no,
       volume_24h: Number(raw.volume24hr ?? raw.volumeNum ?? 0) || 0,
+      volume_1wk: Number(raw.volume1wk ?? 0) || 0,
+      one_hour_change: Number.isFinite(Number(raw.oneHourPriceChange))
+        ? Number(raw.oneHourPriceChange)
+        : undefined,
+      one_day_change: Number.isFinite(Number(raw.oneDayPriceChange))
+        ? Number(raw.oneDayPriceChange)
+        : undefined,
       liquidity: Number(raw.liquidityNum ?? raw.liquidity ?? 0) || 0,
       spread: Number(raw.spread ?? 0) || 0,
       maker_fee: 0,
