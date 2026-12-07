@@ -1,14 +1,17 @@
 "use client";
 
+import { useWallet } from "@solana/wallet-adapter-react";
+import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Input } from "@/components/ui/input";
+import { DateInput } from "@/components/ui/date-input";
 import { VenueLogo, VENUE_NAMES } from "@/components/venues/venue-logo";
 import {
   TARGET_VENUE_LABELS,
   type TargetVenue,
 } from "@/lib/proposed-markets";
+import { getWalletProofHeaders } from "@/lib/solana/wallet-proof-client";
 import type { TerminalVenue } from "@/types/market";
 import { cn } from "@/lib/utils";
 
@@ -39,9 +42,11 @@ const PUBLISH_VENUES: VenueOption[] = [
 
 function defaultDeadlineIso(): string {
   const d = new Date();
-  d.setUTCMonth(d.getUTCMonth() + 6);
-  d.setUTCHours(23, 59, 0, 0);
-  return d.toISOString().slice(0, 10);
+  d.setMonth(d.getMonth() + 6);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
 }
 
 function formatDeadlineLabel(dateValue: string): string {
@@ -60,6 +65,8 @@ function formatDeadlineLabel(dateValue: string): string {
 
 export function CreateMarketClient() {
   const router = useRouter();
+  const { publicKey, signMessage } = useWallet();
+  const { setVisible } = useWalletModal();
   const [question, setQuestion] = useState("");
   const [resolution, setResolution] = useState("");
   const [deadline, setDeadline] = useState(defaultDeadlineIso);
@@ -76,22 +83,33 @@ export function CreateMarketClient() {
   const venueMeta = PUBLISH_VENUES.find((v) => v.id === venue)!;
   const venueLabel = TARGET_VENUE_LABELS[venue];
   const canSubmit =
+    Boolean(publicKey) &&
     question.trim().length >= 8 &&
     resolution.trim().length >= 4 &&
     !venueMeta.disabled;
 
   async function publish() {
     if (venueMeta.disabled) return;
+    if (!publicKey) {
+      setVisible(true);
+      setError("Connect a wallet so this market shows under My markets");
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
+      const proof = await getWalletProofHeaders(
+        publicKey.toBase58(),
+        signMessage ?? undefined
+      );
       const res = await fetch("/api/markets/propose", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", ...proof },
         body: JSON.stringify({
           question,
           resolutionNotes: resolution,
           targetVenue: venue,
+          wallet: publicKey.toBase58(),
           endAt: deadline
             ? new Date(`${deadline}T23:59:00.000Z`).toISOString()
             : null,
@@ -173,10 +191,9 @@ export function CreateMarketClient() {
               <span className="font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
                 Deadline
               </span>
-              <Input
-                type="date"
+              <DateInput
                 value={deadline}
-                onChange={(e) => setDeadline(e.target.value)}
+                onChange={setDeadline}
                 className="h-9 max-w-xs border-border bg-background"
               />
               <p className="text-sm text-muted-foreground">
@@ -306,10 +323,18 @@ export function CreateMarketClient() {
                     </button>
                   </div>
                 </div>
+              ) : !publicKey ? (
+                <button
+                  type="button"
+                  onClick={() => setVisible(true)}
+                  className="w-full border border-signal px-4 py-3 font-mono text-[12px] uppercase tracking-wide text-signal hover:bg-signal/10"
+                >
+                  Connect wallet to publish
+                </button>
               ) : (
                 <button
                   type="button"
-                  onClick={publish}
+                  onClick={() => void publish()}
                   disabled={busy || !canSubmit}
                   className="w-full bg-signal px-4 py-3 font-mono text-[12px] uppercase tracking-wide text-signal-foreground hover:opacity-90 disabled:opacity-50"
                 >

@@ -1,5 +1,7 @@
 "use client";
 
+import { useWallet } from "@solana/wallet-adapter-react";
+import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -11,11 +13,13 @@ import {
   DialogPopup,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { DateInput } from "@/components/ui/date-input";
 import { Input } from "@/components/ui/input";
 import {
   TARGET_VENUE_LABELS,
   type TargetVenue,
 } from "@/lib/proposed-markets";
+import { getWalletProofHeaders } from "@/lib/solana/wallet-proof-client";
 
 const VENUE_OPTIONS: TargetVenue[] = [
   "unspecified",
@@ -36,6 +40,8 @@ export function ProposeMarketModal({
   gap: CreateGapCandidate | null;
 }) {
   const router = useRouter();
+  const { publicKey, signMessage } = useWallet();
+  const { setVisible } = useWalletModal();
   const [question, setQuestion] = useState("");
   const [resolutionNotes, setResolutionNotes] = useState("");
   const [targetVenue, setTargetVenue] = useState<TargetVenue>("unspecified");
@@ -57,16 +63,26 @@ export function ProposeMarketModal({
   }, [open, gap]);
 
   async function save() {
+    if (!publicKey) {
+      setVisible(true);
+      setError("Connect a wallet so this market shows under My markets");
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
+      const proof = await getWalletProofHeaders(
+        publicKey.toBase58(),
+        signMessage ?? undefined
+      );
       const res = await fetch("/api/markets/propose", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", ...proof },
         body: JSON.stringify({
           question,
           resolutionNotes,
           targetVenue,
+          wallet: publicKey.toBase58(),
           endAt: endAt ? new Date(endAt).toISOString() : null,
           sourceNewsId: gap?.newsId ?? null,
           sourceHeadline: gap?.headline ?? null,
@@ -194,11 +210,10 @@ export function ProposeMarketModal({
                   <span className="font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
                     End date (optional)
                   </span>
-                  <Input
-                    type="date"
+                  <DateInput
                     value={endAt}
-                    onChange={(e) => setEndAt(e.target.value)}
-                    className="h-9 border-border bg-background"
+                    onChange={setEndAt}
+                    className="h-9 max-w-none border-border bg-background"
                   />
                 </label>
               </div>

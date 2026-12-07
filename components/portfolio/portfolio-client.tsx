@@ -9,20 +9,22 @@ import type { PortfolioPosition, PortfolioResponse } from "@/app/api/portfolio/r
 import { explorerTxUrl } from "@/lib/solana/connection";
 import { cn } from "@/lib/utils";
 
-const TRADED_KEY = "vantage:predict:pdas";
+function tradedKey(wallet: string) {
+  return `vantage:predict:pdas:${wallet}`;
+}
 
-function tradedPdas(): string[] {
+function tradedPdas(wallet: string): string[] {
   try {
-    return JSON.parse(localStorage.getItem(TRADED_KEY) ?? "[]") as string[];
+    return JSON.parse(localStorage.getItem(tradedKey(wallet)) ?? "[]") as string[];
   } catch {
     return [];
   }
 }
 
-function rememberPda(pda: string) {
+function rememberPda(wallet: string, pda: string) {
   try {
-    const next = [pda, ...tradedPdas().filter((p) => p !== pda)].slice(0, 40);
-    localStorage.setItem(TRADED_KEY, JSON.stringify(next));
+    const next = [pda, ...tradedPdas(wallet).filter((p) => p !== pda)].slice(0, 40);
+    localStorage.setItem(tradedKey(wallet), JSON.stringify(next));
   } catch {
     // storage unavailable
   }
@@ -69,9 +71,10 @@ export function PortfolioClient({ review }: { review: Review | null }) {
     setLoading(true);
     setLoadError(null);
     try {
-      const pdas = [...new Set([...(review ? [review.pda] : []), ...tradedPdas()])];
+      const wallet = publicKey.toBase58();
+      const pdas = [...new Set([...(review ? [review.pda] : []), ...tradedPdas(wallet)])];
       const res = await fetch(
-        `/api/portfolio?wallet=${publicKey.toBase58()}&pdas=${encodeURIComponent(pdas.join(","))}`,
+        `/api/portfolio?wallet=${wallet}&pdas=${encodeURIComponent(pdas.join(","))}`,
         { cache: "no-store" }
       );
       const json = (await res.json()) as PortfolioResponse | { ok: false; error: string };
@@ -342,7 +345,7 @@ function TradeReview({
       const dir = side === "yes" ? "usdcToYes" : "usdcToNo";
       const q = quoteSwap(account, dir, amountMicro);
       const sig = await client.send.swap(pk, dir, amountMicro, minOutput(q));
-      rememberPda(review.pda);
+      if (wallet.publicKey) rememberPda(wallet.publicKey.toBase58(), review.pda);
       setResult({ sig });
       await onDone();
     } catch (e) {

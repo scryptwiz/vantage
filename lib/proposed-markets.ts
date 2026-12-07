@@ -20,6 +20,7 @@ export type ProposedMarket = {
   status: "draft" | "staged" | "launched";
   end_at: string | null;
   market_pda: string | null;
+  creator_wallet: string | null;
   created_at: string;
 };
 
@@ -38,8 +39,30 @@ export async function listProposedMarkets(limit = 100): Promise<ProposedMarket[]
       SELECT id::text AS id, question, resolution_notes,
              source_news_id, source_headline, source_url, source_platform,
              target_venue, status, end_at::text AS end_at, market_pda,
-             created_at::text AS created_at
+             creator_wallet, created_at::text AS created_at
       FROM proposed_markets
+      ORDER BY created_at DESC
+      LIMIT ${limit}
+    `) as ProposedMarket[];
+  } catch {
+    return [];
+  }
+}
+
+export async function listProposedMarketsForWallet(
+  wallet: string,
+  limit = 100
+): Promise<ProposedMarket[]> {
+  const creator = wallet.trim();
+  if (!creator) return [];
+  try {
+    return (await sql()`
+      SELECT id::text AS id, question, resolution_notes,
+             source_news_id, source_headline, source_url, source_platform,
+             target_venue, status, end_at::text AS end_at, market_pda,
+             creator_wallet, created_at::text AS created_at
+      FROM proposed_markets
+      WHERE creator_wallet = ${creator}
       ORDER BY created_at DESC
       LIMIT ${limit}
     `) as ProposedMarket[];
@@ -59,25 +82,28 @@ export async function createProposedMarket(input: {
   endAt?: string | null;
   status?: ProposedMarket["status"];
   marketPda?: string | null;
+  creatorWallet: string;
 }): Promise<ProposedMarket | null> {
   const question = input.question.trim();
-  if (!question) return null;
+  const creatorWallet = input.creatorWallet.trim();
+  if (!question || !creatorWallet) return null;
   const venue = input.targetVenue ?? "unspecified";
   const status = input.status ?? "draft";
   try {
     const rows = (await sql()`
       INSERT INTO proposed_markets
         (question, resolution_notes, source_news_id, source_headline, source_url,
-         source_platform, target_venue, end_at, status, market_pda)
+         source_platform, target_venue, end_at, status, market_pda, creator_wallet)
       VALUES
         (${question}, ${input.resolutionNotes?.trim() || null},
          ${input.sourceNewsId ?? null}, ${input.sourceHeadline ?? null},
          ${input.sourceUrl ?? null}, ${input.sourcePlatform ?? null},
-         ${venue}, ${input.endAt ?? null}, ${status}, ${input.marketPda ?? null})
+         ${venue}, ${input.endAt ?? null}, ${status}, ${input.marketPda ?? null},
+         ${creatorWallet})
       RETURNING id::text AS id, question, resolution_notes,
                 source_news_id, source_headline, source_url, source_platform,
                 target_venue, status, end_at::text AS end_at, market_pda,
-                created_at::text AS created_at
+                creator_wallet, created_at::text AS created_at
     `) as ProposedMarket[];
     return rows[0] ?? null;
   } catch (e) {
@@ -98,7 +124,7 @@ export async function markProposedLaunched(
       RETURNING id::text AS id, question, resolution_notes,
                 source_news_id, source_headline, source_url, source_platform,
                 target_venue, status, end_at::text AS end_at, market_pda,
-                created_at::text AS created_at
+                creator_wallet, created_at::text AS created_at
     `) as ProposedMarket[];
     return rows[0] ?? null;
   } catch (e) {

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
 import { SpeedInsights } from "@vercel/speed-insights/next";
+import { PerformanceMeasureGuard } from "@/components/dev/performance-measure-guard";
 import "./globals.css";
 
 const plexSans = IBM_Plex_Sans({
@@ -37,6 +38,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`dark ${plexSans.variable} ${plexMono.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-background font-sans text-foreground">
+        <PerformanceMeasureGuard />
         {children}
         <SpeedInsights />
       </body>

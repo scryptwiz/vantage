@@ -1,16 +1,18 @@
+import { PublicKey } from "@solana/web3.js";
 import { NextResponse } from "next/server";
 import { mapAnchorError } from "@pm-amm/sdk";
 import { parseMarketEndMs } from "@/lib/format-market-time";
 import { signingPmAmm } from "@/lib/pm-amm/client";
 import {
   createProposedMarket,
-  listProposedMarkets,
+  listProposedMarketsForWallet,
   markProposedLaunched,
   type TargetVenue,
 } from "@/lib/proposed-markets";
 import { getAuthority } from "@/lib/solana/authority";
 import { bootstrapDepositUsdc } from "@/lib/solana/bootstrap-deposit";
 import { explorerTxUrl } from "@/lib/solana/connection";
+import { requireWalletProof } from "@/lib/solana/wallet-proof";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -49,12 +51,29 @@ function durationFromEnd(endAt: string | null | undefined): number {
   return Math.min(MAX_DURATION_SECS, remaining);
 }
 
-export async function GET() {
-  const rows = await listProposedMarkets();
+function parseWallet(raw: unknown): string | null {
+  try {
+    return new PublicKey(String(raw ?? "").trim()).toBase58();
+  } catch {
+    return null;
+  }
+}
+
+export async function GET(request: Request) {
+  const proof = requireWalletProof(request);
+  if (!proof.ok) {
+    return NextResponse.json({ ok: false, error: proof.error }, { status: proof.status });
+  }
+  const rows = await listProposedMarketsForWallet(proof.wallet);
   return NextResponse.json({ ok: true, markets: rows });
 }
 
 export async function POST(request: Request) {
+  const proof = requireWalletProof(request);
+  if (!proof.ok) {
+    return NextResponse.json({ ok: false, error: proof.error }, { status: proof.status });
+  }
+
   let body: {
     question?: string;
     resolutionNotes?: string | null;
@@ -64,6 +83,7 @@ export async function POST(request: Request) {
     sourcePlatform?: string | null;
     targetVenue?: string;
     endAt?: string | null;
+    wallet?: string;
   } = {};
   try {
     body = await request.json();
@@ -71,12 +91,40 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: "Invalid JSON" }, { status: 400 });
   }
 
+  const claimed = parseWallet(body.wallet);
+  if (claimed && claimed !== proof.wallet) {
+    return NextResponse.json(
+      { ok: false, error: "Wallet proof does not match request" },
+      { status: 403 }
+    );
+  }
+  const creatorWallet = proof.wallet;
+
   const question = body.question?.trim();
   if (!question || question.length < 8) {
     return NextResponse.json(
       { ok: false, error: "Question must be at least 8 characters" },
       { status: 400 }
     );
+  }
+
+  if (body.endAt) {
+    const endMs = Date.parse(body.endAt);
+    // Compare calendar days in UTC ISO date form (YYYY-MM-DD).
+    const endDay = Number.isFinite(endMs)
+      ? new Date(endMs).toISOString().slice(0, 10)
+      : "";
+    const today = new Date();
+    const todayDay = `${today.getUTCFullYear()}-${String(today.getUTCMonth() + 1).padStart(2, "0")}-${String(today.getUTCDate()).padStart(2, "0")}`;
+    // Also accept local-today strings that are still "today" for the user.
+    const localToday = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+    const minDay = todayDay < localToday ? todayDay : localToday;
+    if (!endDay || endDay < minDay) {
+      return NextResponse.json(
+        { ok: false, error: "Deadline must be today or later" },
+        { status: 400 }
+      );
+    }
   }
 
   const targetVenue = (body.targetVenue ?? "unspecified") as TargetVenue;
@@ -105,6 +153,7 @@ export async function POST(request: Request) {
       targetVenue,
       endAt: body.endAt,
       status: "draft",
+      creatorWallet,
     });
     if (!row) {
       return NextResponse.json(
@@ -161,6 +210,7 @@ export async function POST(request: Request) {
     endAt: body.endAt,
     status: "launched",
     marketPda: created.marketPda,
+    creatorWallet,
   });
 
   if (!row) {
@@ -173,6 +223,7 @@ export async function POST(request: Request) {
         market_pda: created.marketPda,
         status: "launched",
         target_venue: "predict",
+        creator_wallet: creatorWallet,
       },
       explorerUrl: explorerTxUrl(created.signature),
       next: "Live on PREDICT. Open it from My markets.",
