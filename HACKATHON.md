@@ -13,17 +13,17 @@ from the same UI.
    scores Brier after Polymarket settles. Judges can Verify in the browser.
 2. **Native execution** — Jupiter Prediction API for Solana books; PREDICT
    pm-AMM for in-app wallet-signed swaps on devnet.
-3. **Mirror path** — Launch on Solana copies a live Polymarket market onto
-   PREDICT so the thesis can trade on-chain today.
+3. **Create market** — Manual draft (question / YES-NO / deadline / resolution)
+   plus venue picker; My markets holds proposals until you push at scale.
 
 ## Demo script (~90s)
 
-1. **Markets** — Flip venue cards: Polymarket → Jupiter → PREDICT. Point at
-   “also on” tags and 1h change.
+1. **Markets** — Flip venue cards. Point at “also on” tags and 1h change.
 2. **Case** — Open a market. Show probability chart + trade preview tabs.
    Hit Analyze → “Committed on Solana” badge → Verify (hash matches).
-3. **Launch** — Launch on Solana (if authority funded) → open PREDICT page.
-4. **Radar** — Price anomalies / volume / catalysts / cross-venue $100 table.
+3. **Create** — Fill question, deadline, resolution → pick venue (e.g. Kash) →
+   Continue → My markets.
+4. **Radar** — Price anomalies / volume / cross-venue $100 table.
    Read the disclaimer aloud once.
 5. **Portfolio** — Connect wallet (devnet) → Get test mUSDC → Review trade →
    Sign → Solscan link.

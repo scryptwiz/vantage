@@ -11,7 +11,7 @@ import {
   listJupiterMarkets,
   searchJupiterMarkets,
 } from "@/lib/adapters/jupiter";
-import { listPmAmmMarkets } from "@/lib/adapters/pm-amm";
+import { getPmAmmMarkets } from "@/lib/adapters/pm-amm";
 import {
   MARKET_CATEGORIES,
   type MarketCategory,
@@ -21,8 +21,9 @@ import {
   jupiterToVenue,
   listMirroredMarkets,
   pmAmmToVenue,
+  predictHref,
 } from "@/lib/venues";
-import type { TerminalVenue } from "@/types/market";
+import type { TerminalVenue, VenueMarket } from "@/types/market";
 
 const PAGE_SIZE = 12;
 
@@ -128,28 +129,44 @@ async function JupiterResults({ category }: { category: MarketCategory | "all" }
   );
 }
 
+/** Venue strip PREDICT tab — markets launched from Create / Launch on Solana. */
 async function PredictResults({ query }: { query?: string }) {
   const q = (query ?? "").trim().toLowerCase();
-  const [markets, mirrors] = await Promise.all([
-    listPmAmmMarkets(q ? 80 : 30),
-    listMirroredMarkets(),
-  ]);
-  const byPda = new Map(mirrors.map((m) => [m.market_pda, m]));
-  const rows = markets
-    .map((m) => pmAmmToVenue(m, byPda.get(m.pda)))
-    .filter((m) => {
-      if (!q) return true;
-      const hay = `${m.title} ${m.subtitle ?? ""}`.toLowerCase();
-      return hay.includes(q);
-    })
-    .sort((a, b) => Number(b.alsoOn.length) - Number(a.alsoOn.length));
+  const mirrors = await listMirroredMarkets();
+  const filtered = mirrors.filter((m) => {
+    if (!q) return true;
+    return m.headline.toLowerCase().includes(q);
+  });
+  const live = await getPmAmmMarkets(filtered.map((m) => m.market_pda));
+  const rows: VenueMarket[] = filtered.map((m) => {
+    const onchain = live.get(m.market_pda);
+    if (onchain) return pmAmmToVenue(onchain, m);
+    return {
+      venue: "predict",
+      id: m.market_pda,
+      title: m.headline,
+      subtitle: m.resolved
+        ? `Resolved ${m.outcome?.toUpperCase() ?? ""}`
+        : "Mirrored from Polymarket · devnet",
+      category: "crypto",
+      yesPrice: m.initial_price_bps / 10_000,
+      noPrice: 1 - m.initial_price_bps / 10_000,
+      change1h: null,
+      volume24h: null,
+      endsAt: m.end_at,
+      href: predictHref(m.market_pda),
+      externalUrl: null,
+      alsoOn: ["polymarket"],
+      conditionId: m.condition_id,
+    };
+  });
   return (
     <VenueMarketList
       markets={rows}
       empty={
         q
-          ? `No PREDICT markets match “${query?.trim()}”.`
-          : "No open PREDICT markets on devnet yet. Launch one from any Polymarket case."
+          ? `No markets match “${query?.trim()}”.`
+          : "No staged markets on this venue yet. Draft from Create market."
       }
     />
   );

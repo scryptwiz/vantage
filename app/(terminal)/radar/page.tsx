@@ -248,8 +248,8 @@ export default function RadarPage() {
       <div className="border-b border-border px-4 py-4 md:px-6">
         <h1 className="text-lg font-semibold tracking-tight">Radar</h1>
         <p className="text-xs text-muted-foreground">
-          What moved, what is trading hot, what news just landed, and where the same contract
-          is cheaper to buy
+          What moved, what is trading hot, what news just landed, and where the same
+          contract is cheaper to buy.
         </p>
       </div>
       <div className="grid gap-4 px-4 py-4 md:px-6 lg:grid-cols-2">

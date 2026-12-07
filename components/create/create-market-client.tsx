@@ -1,406 +1,334 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
-import { Clock } from "lucide-react";
-import { LaunchMarketModal } from "@/components/create/launch-market-modal";
-import type { CreateMarketCandidate } from "@/components/create/types";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { Input } from "@/components/ui/input";
-import { categoryLabel } from "@/lib/classify-category";
-import { formatEndsIn } from "@/lib/format-market-time";
-import type { LiveMarketCase, MarketEventGroup } from "@/lib/intel-live";
+import { VenueLogo, VENUE_NAMES } from "@/components/venues/venue-logo";
+import {
+  TARGET_VENUE_LABELS,
+  type TargetVenue,
+} from "@/lib/proposed-markets";
+import type { TerminalVenue } from "@/types/market";
 import { cn } from "@/lib/utils";
 
-export type { CreateMarketCandidate };
+type VenueOption = {
+  id: Exclude<TargetVenue, "unspecified" | "polymarket" | "jupiter">;
+  status: "live" | "proposed" | "planned";
+  /** No create API / not wired yet. */
+  disabled?: boolean;
+  disabledReason?: string;
+};
 
-function toCandidate(m: LiveMarketCase): CreateMarketCandidate {
-  const title =
-    m.group_item_title && m.event_title ? m.group_item_title : m.headline;
-  return {
-    conditionId: m.id,
-    title,
-    eventTitle: m.event_title,
-    eventSlug: m.event_slug,
-    summary: m.summary,
-    category: m.category,
-    yesPrice: m.yes_price,
-    noPrice: m.no_price,
-    volume24h: m.volume_24h,
-    endAt: m.end_at,
-    polymarketUrl: m.polymarket_url,
-    closed: m.closed,
-  };
+/** Polymarket + Jupiter omitted: no public create-market API. */
+const PUBLISH_VENUES: VenueOption[] = [
+  { id: "predict", status: "live" },
+  {
+    id: "kash",
+    status: "proposed",
+    disabled: true,
+    disabledReason: "Create API not available yet",
+  },
+  {
+    id: "world",
+    status: "planned",
+    disabled: true,
+    disabledReason: "Create API not available yet",
+  },
+];
+
+function defaultDeadlineIso(): string {
+  const d = new Date();
+  d.setUTCMonth(d.getUTCMonth() + 6);
+  d.setUTCHours(23, 59, 0, 0);
+  return d.toISOString().slice(0, 10);
 }
 
-function openMarkets(group: MarketEventGroup): LiveMarketCase[] {
-  return (group.markets ?? []).filter((m) => m?.id && !m.closed);
-}
-
-function filterGroups(groups: MarketEventGroup[]): MarketEventGroup[] {
-  return groups
-    .map((g) => ({
-      ...g,
-      markets: openMarkets(g),
-    }))
-    .filter((g) => g.markets.length > 0);
-}
-
-function cents(p: number | null) {
-  if (p == null || !Number.isFinite(p)) return "—";
-  return `${(p * 100).toFixed(p < 0.1 || p > 0.9 ? 1 : 0)}¢`;
-}
-
-function formatVol(volume: number | null): string {
-  if (volume == null || !Number.isFinite(volume) || volume <= 0) return "—";
-  if (volume >= 1_000_000) return `${(volume / 1_000_000).toFixed(1)}M`;
-  if (volume >= 1_000) return `${(volume / 1_000).toFixed(1)}K`;
-  return volume.toFixed(0);
-}
-
-function EndsInCell({ label }: { label: string | null }) {
-  if (!label) {
-    return (
-      <p className="hidden truncate font-mono text-[10px] text-muted-foreground md:block">
-        —
-      </p>
-    );
-  }
+function formatDeadlineLabel(dateValue: string): string {
+  if (!dateValue) return "Set a deadline";
+  const ms = Date.parse(`${dateValue}T23:59:00.000Z`);
+  if (!Number.isFinite(ms)) return dateValue;
   return (
-    <p className="flex items-center gap-1 truncate text-[11px] text-muted-foreground md:font-mono md:text-[10px]">
-      <Clock className="size-3 shrink-0 opacity-70" aria-hidden />
-      <span className="truncate">{label}</span>
-    </p>
+    new Intl.DateTimeFormat("en-US", {
+      month: "long",
+      day: "numeric",
+      year: "numeric",
+      timeZone: "UTC",
+    }).format(ms) + ", 23:59 UTC"
   );
 }
 
-const COL =
-  "md:grid-cols-[minmax(0,1fr)_96px_minmax(9rem,11rem)_64px_64px_72px_7.5rem]";
-
-function CreateButton({
-  live,
-  onClick,
-  className,
-}: {
-  live?: boolean;
-  onClick: () => void;
-  className?: string;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={(e) => {
-        e.stopPropagation();
-        onClick();
-      }}
-      className={cn(
-        "shrink-0 px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-wide transition-colors",
-        live
-          ? "border border-signal/50 text-signal hover:bg-signal/10"
-          : "bg-signal text-signal-foreground hover:opacity-90",
-        className
-      )}
-    >
-      {live ? "View / Launch" : "Create market"}
-    </button>
-  );
-}
-
-function SubMarketRow({
-  item,
-  live,
-  onCreate,
-}: {
-  item: LiveMarketCase;
-  live?: string;
-  onCreate: (m: LiveMarketCase) => void;
-}) {
-  const label = item.group_item_title || item.headline;
-  const ends = formatEndsIn(item.end_at, Date.now(), { stillOpen: true });
-  return (
-    <div
-      className={cn(
-        "grid grid-cols-1 gap-1.5 px-4 py-2.5 md:items-center md:gap-3 md:px-6 md:pl-10",
-        COL
-      )}
-    >
-      <div className="min-w-0">
-        <p className="truncate text-sm tracking-tight text-foreground">{label}</p>
-        {ends ? (
-          <div className="mt-0.5 md:hidden">
-            <EndsInCell label={ends} />
-          </div>
-        ) : null}
-      </div>
-      <p className="hidden md:block" aria-hidden />
-      <div className="hidden md:block">
-        <EndsInCell label={ends} />
-      </div>
-      <p className="font-mono text-sm tabular-nums text-up md:text-right">
-        {cents(item.yes_price)}
-      </p>
-      <p className="font-mono text-sm tabular-nums text-down md:text-right">
-        {cents(item.no_price)}
-      </p>
-      <p className="hidden md:block" aria-hidden />
-      <div className="flex md:justify-end">
-        <CreateButton live={Boolean(live)} onClick={() => onCreate(item)} />
-      </div>
-    </div>
-  );
-}
-
-function EventGroup({
-  group,
-  mirrors,
-  onCreate,
-}: {
-  group: MarketEventGroup;
-  mirrors: Record<string, string>;
-  onCreate: (m: LiveMarketCase) => void;
-}) {
-  const markets = openMarkets(group);
-  const multi = markets.length > 1;
-  const [expanded, setExpanded] = useState(false);
-
-  if (markets.length === 0) return null;
-
-  if (!multi) {
-    const only = markets[0]!;
-    const ends = formatEndsIn(only.end_at, Date.now(), { stillOpen: true });
-    const live = mirrors[only.id.toLowerCase()];
-    return (
-      <li className="border-b border-border">
-        <div
-          className={cn(
-            "grid grid-cols-1 gap-2 px-4 py-3.5 md:items-center md:gap-3 md:px-6",
-            COL
-          )}
-        >
-          <div className="min-w-0">
-            <p className="truncate text-sm font-medium tracking-tight">
-              {group.event_title}
-            </p>
-            {ends ? (
-              <div className="mt-0.5 md:hidden">
-                <EndsInCell label={ends} />
-              </div>
-            ) : null}
-          </div>
-          <p className="hidden font-mono text-[11px] uppercase tracking-wide text-muted-foreground md:block">
-            {categoryLabel(group.category)}
-          </p>
-          <div className="hidden md:block">
-            <EndsInCell label={ends} />
-          </div>
-          <p className="font-mono text-sm tabular-nums text-up md:text-right">
-            {cents(only.yes_price)}
-          </p>
-          <p className="font-mono text-sm tabular-nums text-down md:text-right">
-            {cents(only.no_price)}
-          </p>
-          <p className="font-mono text-xs tabular-nums text-muted-foreground md:text-right">
-            {formatVol(group.volume_24h)}
-          </p>
-          <div className="flex md:justify-end">
-            <CreateButton live={Boolean(live)} onClick={() => onCreate(only)} />
-          </div>
-        </div>
-      </li>
-    );
-  }
-
-  const firstEnds = formatEndsIn(markets[0]!.end_at, Date.now(), {
-    stillOpen: true,
-  });
-  const liveCount = markets.filter((m) => mirrors[m.id.toLowerCase()]).length;
-
-  return (
-    <li className="border-b border-border">
-      <button
-        type="button"
-        onClick={() => setExpanded((v) => !v)}
-        className={cn(
-          "grid w-full grid-cols-1 gap-2 px-4 py-3.5 text-left transition-colors hover:bg-muted/40 md:items-center md:gap-3 md:px-6",
-          COL
-        )}
-      >
-        <div className="min-w-0">
-          <p className="truncate text-sm font-semibold tracking-tight">
-            <span className="mr-2 font-mono text-[10px] text-muted-foreground">
-              {expanded ? "▼" : "▶"}
-            </span>
-            {group.event_title}
-          </p>
-          <p className="mt-0.5 font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
-            {markets.length} outcomes
-            {liveCount > 0 ? ` · ${liveCount} live` : ""}
-            {firstEnds ? (
-              <span className="normal-case tracking-normal"> · {firstEnds}</span>
-            ) : null}
-          </p>
-        </div>
-        <p className="hidden font-mono text-[11px] uppercase tracking-wide text-muted-foreground md:block">
-          {categoryLabel(group.category)}
-        </p>
-        <div className="hidden md:block">
-          <EndsInCell label={firstEnds} />
-        </div>
-        <p className="hidden md:block" />
-        <p className="hidden md:block" />
-        <p className="font-mono text-xs tabular-nums text-muted-foreground md:text-right">
-          {formatVol(group.volume_24h)}
-        </p>
-        <p className="font-mono text-[11px] uppercase tracking-wide text-muted-foreground md:text-right">
-          {expanded ? "Hide" : "Expand"}
-        </p>
-      </button>
-      {expanded ? (
-        <ul className="divide-y divide-border/70 border-t border-border/70 bg-muted/20">
-          {markets.map((m) => (
-            <li key={m.id}>
-              <SubMarketRow
-                item={m}
-                live={mirrors[m.id.toLowerCase()]}
-                onCreate={onCreate}
-              />
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </li>
-  );
-}
-
-export function CreateMarketClient({
-  initialGroups,
-  mirroredPdas,
-}: {
-  initialGroups: MarketEventGroup[];
-  mirroredPdas: Record<string, string>;
-}) {
-  const [query, setQuery] = useState("");
-  const [groups, setGroups] = useState(() => filterGroups(initialGroups));
-  const [pending, startTransition] = useTransition();
+export function CreateMarketClient() {
+  const router = useRouter();
+  const [question, setQuestion] = useState("");
+  const [resolution, setResolution] = useState("");
+  const [deadline, setDeadline] = useState(defaultDeadlineIso);
+  const [venue, setVenue] = useState<"predict" | "kash" | "world">("predict");
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [selected, setSelected] = useState<CreateMarketCandidate | null>(null);
-  const [open, setOpen] = useState(false);
-  const [mirrors, setMirrors] = useState(mirroredPdas);
+  const [saved, setSaved] = useState<{
+    id: string;
+    next?: string;
+    marketPda?: string | null;
+    explorerUrl?: string;
+  } | null>(null);
 
-  const debouncedQ = useMemo(() => query.trim(), [query]);
-  const marketCount = useMemo(
-    () => groups.reduce((n, g) => n + openMarkets(g).length, 0),
-    [groups]
-  );
+  const venueMeta = PUBLISH_VENUES.find((v) => v.id === venue)!;
+  const venueLabel = TARGET_VENUE_LABELS[venue];
+  const canSubmit =
+    question.trim().length >= 8 &&
+    resolution.trim().length >= 4 &&
+    !venueMeta.disabled;
 
-  const search = useCallback(
-    async (q: string) => {
-      if (!q) {
-        setGroups(filterGroups(initialGroups));
-        setError(null);
-        return;
-      }
-      const qs = new URLSearchParams({ q, page: "1", limit: "20" });
-      const res = await fetch(`/api/markets/search?${qs}`);
+  async function publish() {
+    if (venueMeta.disabled) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/markets/propose", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          question,
+          resolutionNotes: resolution,
+          targetVenue: venue,
+          endAt: deadline
+            ? new Date(`${deadline}T23:59:00.000Z`).toISOString()
+            : null,
+        }),
+      });
       const data = (await res.json()) as {
         ok?: boolean;
-        groups?: MarketEventGroup[];
         error?: string;
+        next?: string;
+        explorerUrl?: string;
+        market?: { id: string; market_pda?: string | null };
       };
-      if (!res.ok || !data.ok) throw new Error(data.error ?? "Search failed");
-      setGroups(filterGroups(data.groups ?? []));
-    },
-    [initialGroups]
-  );
-
-  useEffect(() => {
-    const t = window.setTimeout(() => {
-      startTransition(async () => {
-        try {
-          await search(debouncedQ);
-          setError(null);
-        } catch {
-          setError("Search failed");
-        }
+      if (!res.ok || !data.ok || !data.market) {
+        setError(data.error ?? "Could not save market");
+        return;
+      }
+      setSaved({
+        id: data.market.id,
+        next: data.next,
+        marketPda: data.market.market_pda,
+        explorerUrl: data.explorerUrl,
       });
-    }, 400);
-    return () => window.clearTimeout(t);
-  }, [debouncedQ, search]);
+      router.refresh();
+    } catch {
+      setError("Could not save market");
+    } finally {
+      setBusy(false);
+    }
+  }
 
-  function openCreate(market: LiveMarketCase) {
-    setSelected(toCandidate(market));
-    setOpen(true);
+  function reset() {
+    setQuestion("");
+    setResolution("");
+    setDeadline(defaultDeadlineIso());
+    setVenue("predict");
+    setError(null);
+    setSaved(null);
   }
 
   return (
-    <div className="flex flex-col">
-      <div className="border-b border-border px-4 py-3 md:px-6">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <Input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search Polymarket to launch…"
-            aria-label="Search markets to create"
-            className="h-9 max-w-md border-border bg-muted/40 text-sm"
-            autoComplete="off"
-          />
-          <p className="font-mono text-[11px] uppercase tracking-wide text-muted-foreground">
-            {pending
-              ? "Searching…"
-              : `${groups.length} events · ${marketCount} outcomes`}
-          </p>
-        </div>
+    <div className="flex flex-col px-4 py-4 md:px-6">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(18rem,0.85fr)]">
+        <section className="border border-border bg-card/40">
+          <header className="border-b border-border px-4 py-3">
+            <h2 className="font-mono text-[11px] uppercase tracking-wide text-signal">
+              Review market draft
+            </h2>
+          </header>
+
+          <div className="space-y-5 px-4 py-4">
+            <label className="block space-y-1.5">
+              <span className="font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
+                Question
+              </span>
+              <textarea
+                value={question}
+                onChange={(e) => setQuestion(e.target.value)}
+                rows={3}
+                placeholder="Will SpaceX announce an IPO before June 30, 2027?"
+                className="w-full resize-y border border-border bg-background px-3 py-2 text-sm leading-relaxed outline-none placeholder:text-muted-foreground/60 focus:border-signal/60"
+              />
+            </label>
+
+            <div>
+              <p className="font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
+                Outcomes
+              </p>
+              <div className="mt-2 flex gap-2">
+                <span className="border border-up/40 bg-up/10 px-3 py-1.5 font-mono text-xs uppercase tracking-wide text-up">
+                  Yes
+                </span>
+                <span className="border border-down/40 bg-down/10 px-3 py-1.5 font-mono text-xs uppercase tracking-wide text-down">
+                  No
+                </span>
+              </div>
+            </div>
+
+            <label className="block space-y-1.5">
+              <span className="font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
+                Deadline
+              </span>
+              <Input
+                type="date"
+                value={deadline}
+                onChange={(e) => setDeadline(e.target.value)}
+                className="h-9 max-w-xs border-border bg-background"
+              />
+              <p className="text-sm text-muted-foreground">
+                {formatDeadlineLabel(deadline)}
+              </p>
+            </label>
+
+            <label className="block space-y-1.5">
+              <span className="font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
+                Resolution
+              </span>
+              <textarea
+                value={resolution}
+                onChange={(e) => setResolution(e.target.value)}
+                rows={3}
+                placeholder="Official company announcement or SEC filing."
+                className="w-full resize-y border border-border bg-background px-3 py-2 text-sm leading-relaxed outline-none placeholder:text-muted-foreground/60 focus:border-signal/60"
+              />
+            </label>
+
+            <p className="border border-border/80 bg-muted/20 px-3 py-2 font-mono text-[11px] text-muted-foreground">
+              Duplicate check: review required.
+            </p>
+          </div>
+        </section>
+
+        <section className="flex flex-col border border-border bg-card/40">
+          <header className="border-b border-border px-4 py-3">
+            <h2 className="font-mono text-[11px] uppercase tracking-wide text-signal">
+              Publish with {venueLabel}
+            </h2>
+          </header>
+
+          <div className="flex flex-1 flex-col gap-4 px-4 py-4">
+            <p className="font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
+              List on
+            </p>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 lg:grid-cols-1">
+              {PUBLISH_VENUES.map((v) => {
+                const selected = venue === v.id;
+                return (
+                  <button
+                    key={v.id}
+                    type="button"
+                    disabled={v.disabled}
+                    title={v.disabledReason}
+                    onClick={() => {
+                      if (!v.disabled) setVenue(v.id);
+                    }}
+                    className={cn(
+                      "flex items-center gap-2 border px-2.5 py-2 text-left transition-colors",
+                      v.disabled && "cursor-not-allowed opacity-45",
+                      selected && !v.disabled
+                        ? "border-signal/60 bg-signal/10"
+                        : "border-border",
+                      !v.disabled && !selected && "hover:border-signal/40"
+                    )}
+                  >
+                    <VenueLogo
+                      venue={v.id as TerminalVenue}
+                      className="size-6 rounded-[5px]"
+                    />
+                    <span className="min-w-0">
+                      <span className="block truncate text-xs font-medium">
+                        {VENUE_NAMES[v.id as TerminalVenue]}
+                      </span>
+                      <span className="block font-mono text-[9px] uppercase tracking-wide text-muted-foreground">
+                        {v.disabled
+                          ? v.disabledReason ?? "Unavailable"
+                          : v.status}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <p className="font-mono text-[10px] text-muted-foreground">
+              Polymarket and Jupiter have no create-market API — trade-only.
+            </p>
+
+            <ol className="space-y-2 text-sm text-muted-foreground">
+              <li>1. Review market rules.</li>
+              <li>2. Confirm eligibility and fees.</li>
+              <li>3. Continue to {venueLabel} to publish.</li>
+            </ol>
+
+            <div className="mt-auto flex flex-col items-center gap-3 pt-2">
+              <VenueLogo
+                venue={venue as TerminalVenue}
+                className="size-14 rounded-xl"
+              />
+              {error ? (
+                <p className="w-full border border-down/40 bg-down/10 px-3 py-2 text-sm text-down">
+                  {error}
+                </p>
+              ) : null}
+              {saved ? (
+                <div className="w-full space-y-2 border border-signal/40 bg-signal/10 px-3 py-3 text-center">
+                  <p className="font-mono text-[11px] uppercase tracking-wide text-signal">
+                    {saved.marketPda ? "Live on PREDICT" : "Saved to My markets"}
+                  </p>
+                  {saved.next ? (
+                    <p className="text-xs text-muted-foreground">{saved.next}</p>
+                  ) : null}
+                  <div className="flex flex-wrap justify-center gap-2">
+                    <Link
+                      href="/my-markets"
+                      className="bg-signal px-3 py-2 font-mono text-[11px] uppercase tracking-wide text-signal-foreground hover:opacity-90"
+                    >
+                      Open My markets →
+                    </Link>
+                    {saved.marketPda ? (
+                      <Link
+                        href={`/intelligence/predict/${encodeURIComponent(saved.marketPda)}`}
+                        className="border border-border px-3 py-2 font-mono text-[11px] uppercase tracking-wide text-muted-foreground hover:text-foreground"
+                      >
+                        Trade →
+                      </Link>
+                    ) : null}
+                    <button
+                      type="button"
+                      onClick={reset}
+                      className="border border-border px-3 py-2 font-mono text-[11px] uppercase tracking-wide text-muted-foreground hover:text-foreground"
+                    >
+                      Create another
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={publish}
+                  disabled={busy || !canSubmit}
+                  className="w-full bg-signal px-4 py-3 font-mono text-[12px] uppercase tracking-wide text-signal-foreground hover:opacity-90 disabled:opacity-50"
+                >
+                  {busy
+                    ? venue === "predict"
+                      ? "Publishing…"
+                      : "Saving…"
+                    : `Continue to ${venueLabel}`}
+                </button>
+              )}
+            </div>
+          </div>
+        </section>
       </div>
 
-      <div
-        className={cn(
-          "sticky top-0 z-10 hidden border-b border-border bg-card/95 px-4 py-2 font-mono text-[10px] uppercase tracking-wide text-muted-foreground backdrop-blur-sm md:grid md:gap-3 md:px-6",
-          COL
-        )}
-      >
-        <span>Market</span>
-        <span>Category</span>
-        <span>Ends</span>
-        <span className="text-right">Yes</span>
-        <span className="text-right">No</span>
-        <span className="text-right">Vol</span>
-        <span className="text-right">Action</span>
-      </div>
-
-      {error ? (
-        <p className="px-4 py-8 text-sm text-down md:px-6">{error}</p>
-      ) : groups.length === 0 ? (
-        <p className="px-4 py-10 text-sm text-muted-foreground md:px-6">
-          {debouncedQ
-            ? `No open markets for “${debouncedQ}”.`
-            : "No open Polymarket markets to launch right now."}
-        </p>
-      ) : (
-        <ul>
-          {groups.map((g) => (
-            <EventGroup
-              key={g.event_id}
-              group={g}
-              mirrors={mirrors}
-              onCreate={openCreate}
-            />
-          ))}
-        </ul>
-      )}
-
-      <LaunchMarketModal
-        open={open}
-        onOpenChange={setOpen}
-        market={selected}
-        alreadyMirroredPda={
-          selected ? mirrors[selected.conditionId.toLowerCase()] ?? null : null
-        }
-        onLaunched={(conditionId, marketPda) => {
-          setMirrors((prev) => ({
-            ...prev,
-            [conditionId.toLowerCase()]: marketPda,
-          }));
-        }}
-      />
+      <p className="mt-3 font-mono text-[11px] text-muted-foreground">
+        PREDICT publishes on-chain now. Kash / World stay disabled until their
+        create rails ship — drafts can wait in My markets.
+      </p>
     </div>
   );
 }

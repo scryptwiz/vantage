@@ -7,7 +7,7 @@ export const metadata = { title: "Overview · Vantage" };
 const ACTIONS = [
   {
     title: "Markets",
-    body: "Browse Polymarket, Jupiter, and PREDICT in one board.",
+    body: "Browse live venues in one board — add more rails as you scale.",
     href: "/intelligence",
     cta: "Open markets →",
   },
@@ -19,7 +19,7 @@ const ACTIONS = [
   },
   {
     title: "Create market",
-    body: "Pick a Polymarket contract, review details, then Launch on PREDICT.",
+    body: "Write a binary market draft and choose which venue to list it on.",
     href: "/create",
     cta: "Create market →",
   },

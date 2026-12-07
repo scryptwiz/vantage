@@ -131,50 +131,68 @@ function tokens(text: string): Set<string> {
   );
 }
 
+type NewsRow = {
+  id: string;
+  headline: string;
+  source_platform: string;
+  url: string | null;
+  published_at: string;
+  keywords: string[];
+  entities: string[];
+};
+
+async function loadRecentNews(limit = 200): Promise<NewsRow[]> {
+  try {
+    for (const hours of [6, 24, 72]) {
+      const news = (await sql()`
+        SELECT id::text AS id, headline, source_platform, news_meta->>'url' AS url,
+               published_at::text AS published_at, keywords, entities
+        FROM unified_events
+        WHERE published_at > now() - make_interval(hours => ${hours})
+          AND source_platform IS DISTINCT FROM 'polymarket'
+        ORDER BY published_at DESC
+        LIMIT ${limit}
+      `) as NewsRow[];
+      if (news.length >= 8) return news;
+    }
+  } catch {
+    /* empty */
+  }
+  return [];
+}
+
+function bestMarketMatch(
+  n: NewsRow,
+  marketTokens: Array<{ m: RadarMarket; t: Set<string> }>,
+  usedMarkets?: Set<string>
+): { m: RadarMarket; matched: string[] } | null {
+  const nt = tokens(
+    `${n.headline} ${(n.keywords ?? []).join(" ")} ${(n.entities ?? []).join(" ")}`
+  );
+  let best: { m: RadarMarket; matched: string[] } | null = null;
+  for (const { m, t } of marketTokens) {
+    if (usedMarkets?.has(m.id)) continue;
+    const matched = [...t].filter((w) => nt.has(w));
+    if (matched.length >= 2 && (!best || matched.length > best.matched.length)) {
+      best = { m, matched };
+    }
+  }
+  return best;
+}
+
 /** Recent news matched to board markets by shared salient terms. */
 export async function catalystAlerts(
   markets: RadarMarket[],
   limit = 8
 ): Promise<CatalystAlert[]> {
-  type NewsRow = {
-    id: string;
-    headline: string;
-    source_platform: string;
-    url: string | null;
-    published_at: string;
-    keywords: string[];
-    entities: string[];
-  };
-  let news: NewsRow[] = [];
-  try {
-    for (const hours of [6, 24]) {
-      news = (await sql()`
-        SELECT id::text AS id, headline, source_platform, news_meta->>'url' AS url,
-               published_at::text AS published_at, keywords, entities
-        FROM unified_events
-        WHERE published_at > now() - make_interval(hours => ${hours})
-        ORDER BY published_at DESC
-        LIMIT 200
-      `) as NewsRow[];
-      if (news.length >= 10) break;
-    }
-  } catch {
-    return [];
-  }
+  const news = await loadRecentNews();
+  if (news.length === 0) return [];
 
   const marketTokens = markets.map((m) => ({ m, t: tokens(m.title) }));
   const alerts: CatalystAlert[] = [];
   const usedMarkets = new Set<string>();
   for (const n of news) {
-    const nt = tokens(`${n.headline} ${(n.keywords ?? []).join(" ")} ${(n.entities ?? []).join(" ")}`);
-    let best: { m: RadarMarket; matched: string[] } | null = null;
-    for (const { m, t } of marketTokens) {
-      if (usedMarkets.has(m.id)) continue;
-      const matched = [...t].filter((w) => nt.has(w));
-      if (matched.length >= 2 && (!best || matched.length > best.matched.length)) {
-        best = { m, matched };
-      }
-    }
+    const best = bestMarketMatch(n, marketTokens, usedMarkets);
     if (!best) continue;
     usedMarkets.add(best.m.id);
     alerts.push({
@@ -189,6 +207,57 @@ export async function catalystAlerts(
     if (alerts.length >= limit) break;
   }
   return alerts;
+}
+
+export type NewsGap = {
+  newsId: string;
+  headline: string;
+  url: string | null;
+  source: string;
+  publishedAt: string;
+  /** Suggested binary market question derived from the headline. */
+  suggestedQuestion: string;
+};
+
+function suggestQuestion(headline: string): string {
+  const h = headline.replace(/\s+/g, " ").trim();
+  if (/^(will|does|is|are|can|has|have|should)\b/i.test(h)) {
+    return h.endsWith("?") ? h : `${h}?`;
+  }
+  // Soft binary framing — editable in the create modal.
+  const clipped = h.length > 140 ? `${h.slice(0, 137).trimEnd()}…` : h;
+  return `Will this resolve as reported: ${clipped}?`;
+}
+
+/**
+ * Radar news that does not clearly map to an existing board market —
+ * the Create market funnel.
+ */
+export async function unmatchedNewsGaps(
+  markets: RadarMarket[],
+  limit = 40
+): Promise<NewsGap[]> {
+  const news = await loadRecentNews(250);
+  if (news.length === 0) return [];
+  const marketTokens = markets.map((m) => ({ m, t: tokens(m.title) }));
+  const gaps: NewsGap[] = [];
+  const seen = new Set<string>();
+  for (const n of news) {
+    if (seen.has(n.headline.toLowerCase())) continue;
+    const best = bestMarketMatch(n, marketTokens);
+    if (best) continue; // already covered by a live market
+    seen.add(n.headline.toLowerCase());
+    gaps.push({
+      newsId: n.id,
+      headline: n.headline,
+      url: n.url,
+      source: n.source_platform,
+      publishedAt: n.published_at,
+      suggestedQuestion: suggestQuestion(n.headline),
+    });
+    if (gaps.length >= limit) break;
+  }
+  return gaps;
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

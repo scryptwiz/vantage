@@ -136,12 +136,19 @@ export function PortfolioClient({ review }: { review: Review | null }) {
     <div className="flex flex-col gap-4">
       <section className="grid gap-3 sm:grid-cols-3">
         <Stat label="mUSDC (devnet)" value={data ? money(data.musdc) : "—"} />
-        <Stat label="SOL (devnet)" value={data ? data.sol.toFixed(3) : "—"} />
+        <Stat label="SOL (devnet)" value={data ? data.sol.toFixed(4) : "—"} />
         <Stat
           label="Open positions"
           value={data ? String(data.positions.filter((p) => !p.resolved).length) : "—"}
         />
       </section>
+      {data && data.sol < 0.01 ? (
+        <p className="border border-down/40 bg-down/10 px-3 py-2 text-xs text-down">
+          This wallet has almost no SOL on <strong>Solana Devnet</strong>. Trades
+          are not on mainnet — switch Phantom to Devnet and use the Solana faucet.
+          A mainnet balance of 2.5 SOL will not pay this fee.
+        </p>
+      ) : null}
 
       <section className="flex flex-wrap items-center gap-3 border border-border bg-card/40 px-3 py-2.5">
         <button
@@ -246,11 +253,38 @@ function TradeReview({
   const market = payload?.market ?? null;
   const quote = payload?.quote ?? null;
   const closed = market ? market.resolved || market.secondsLeft <= 0 : false;
-  const lowSol = balances != null && balances.sol < 0.005;
+  const lowSol = balances != null && balances.sol < 0.01;
   const lowUsdc = balances != null && balances.musdc < usd;
+
+  function explainSignError(raw: string): string {
+    if (/reject|denied|cancel/i.test(raw)) return "Signature request was rejected";
+    if (/enough sol|insufficient.*(lamport|sol)|no record of a prior credit|0x1\b|debit an account/i.test(raw)) {
+      const onDevnet =
+        balances != null
+          ? ` Portfolio shows ${balances.sol.toFixed(4)} SOL and ${balances.musdc.toFixed(2)} mUSDC on Devnet.`
+          : "";
+      return `Trade runs on Solana Devnet (not mainnet). Fund this wallet on Devnet — mainnet SOL will not pay the fee.${onDevnet}`;
+    }
+    if (/musdc|collateral|token/i.test(raw) && /insufficient|debit/i.test(raw)) {
+      return "Not enough mUSDC on Devnet — use “Get test mUSDC”.";
+    }
+    return raw.slice(0, 220);
+  }
 
   async function sign() {
     if (!wallet.publicKey || !wallet.signTransaction) return;
+    if (balances != null && balances.sol < 0.01) {
+      setResult({
+        error: `Only ${balances.sol.toFixed(4)} SOL on Devnet. Switch Phantom to Devnet and fund via faucet.solana.com (mainnet balance does not count).`,
+      });
+      return;
+    }
+    if (balances != null && balances.musdc < usd) {
+      setResult({
+        error: `Need ${usd} mUSDC on Devnet (you have ${balances.musdc.toFixed(2)}). Use “Get test mUSDC”.`,
+      });
+      return;
+    }
     setBusy(true);
     setResult(null);
     try {
@@ -286,10 +320,7 @@ function TradeReview({
         // ignore
       }
       const msg = e instanceof Error ? e.message : String(e);
-      if (/reject|denied|cancel/i.test(msg)) setResult({ error: "Signature request was rejected" });
-      else if (/insufficient|debit an account|0x1\b/i.test(msg))
-        setResult({ error: "Not enough devnet SOL or mUSDC" });
-      else setResult({ error: msg.slice(0, 180) });
+      setResult({ error: explainSignError(msg) });
     } finally {
       setBusy(false);
     }
@@ -369,13 +400,20 @@ function TradeReview({
             </dd>
           </dl>
           {closed ? <p className="text-down">Market is closed to new trades.</p> : null}
-          {lowSol ? <p className="text-down">Wallet needs a little devnet SOL for fees.</p> : null}
+          {lowSol ? (
+            <p className="text-down">
+              Devnet SOL is too low for fees
+              {balances ? ` (${balances.sol.toFixed(4)} SOL)` : ""}. In Phantom:
+              Settings → Developer Mode → change network to Devnet, then fund at
+              faucet.solana.com. Mainnet SOL will not work.
+            </p>
+          ) : null}
           {lowUsdc ? <p className="text-down">Not enough mUSDC — use “Get test mUSDC”.</p> : null}
           {canSign ? (
             <button
               type="button"
               onClick={() => void sign()}
-              disabled={busy || !quote || closed}
+              disabled={busy || !quote || closed || lowSol || lowUsdc}
               className="mt-1 border border-signal bg-signal px-4 py-2 uppercase tracking-wide text-ink hover:opacity-90 disabled:opacity-50"
             >
               {busy ? "Waiting for wallet…" : "Sign transaction"}

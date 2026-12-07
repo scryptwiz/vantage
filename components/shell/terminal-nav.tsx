@@ -9,7 +9,7 @@ const links = [
   { href: "/intelligence", label: "Markets", short: "Mk" },
   { href: "/radar", label: "Radar", short: "Rd" },
   { href: "/create", label: "Create market", short: "Cr" },
-  { href: "/intelligence?venue=predict", label: "My markets", short: "My" },
+  { href: "/my-markets", label: "My markets", short: "My" },
   { href: "/portfolio", label: "Portfolio", short: "Pf" },
   { href: "/ledger", label: "Verdict ledger", short: "Ld" },
 ] as const;
@@ -27,15 +27,9 @@ function isActive(
     return pathname === "/portfolio" || pathname.startsWith("/portfolio/");
   if (label === "Verdict ledger")
     return pathname === "/ledger" || pathname.startsWith("/ledger/");
-  if (label === "My markets") {
-    return (
-      (pathname === "/intelligence" && venue === "predict") ||
-      pathname.startsWith("/intelligence/predict")
-    );
-  }
+  if (label === "My markets")
+    return pathname === "/my-markets" || pathname.startsWith("/my-markets/");
   if (label === "Markets") {
-    if (pathname.startsWith("/intelligence/predict")) return false;
-    if (pathname === "/intelligence" && venue === "predict") return false;
     return pathname === "/intelligence" || pathname.startsWith("/intelligence/");
   }
   return false;

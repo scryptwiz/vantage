@@ -1,4 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
-  <rect width="32" height="32" rx="6" fill="#F4F1E8"/>
-  <text x="16" y="21" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="600" fill="#0F7B5F">0|1</text>
+  <rect width="32" height="32" rx="6" fill="#0A0A0A"/>
+  <defs>
+    <radialGradient id="w" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#F8F1C8"/>
+      <stop offset="35%" stop-color="#7AD7FF"/>
+      <stop offset="65%" stop-color="#F2A0C8"/>
+      <stop offset="100%" stop-color="#5B6CFF"/>
+    </radialGradient>
+  </defs>
+  <circle cx="16" cy="16" r="10" fill="url(#w)"/>
 </svg>
