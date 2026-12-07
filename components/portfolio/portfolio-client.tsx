@@ -48,6 +48,8 @@ type MarketPayload = {
     resolved: boolean;
     winner: "yes" | "no" | null;
     url: string;
+    liquidityUsdc?: number;
+    emptyPool?: boolean;
   };
   quote: { contracts: number; avgPrice: number; fee: number; minOut: number } | null;
 };
@@ -219,7 +221,9 @@ function TradeReview({
   const [payload, setPayload] = useState<MarketPayload | null>(null);
   const [marketError, setMarketError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [seedBusy, setSeedBusy] = useState(false);
   const [result, setResult] = useState<{ sig: string } | { error: string } | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
     let alive = true;
@@ -248,16 +252,20 @@ function TradeReview({
       alive = false;
       clearInterval(t);
     };
-  }, [review.pda, side, usd]);
+  }, [review.pda, side, usd, reloadTick]);
 
   const market = payload?.market ?? null;
   const quote = payload?.quote ?? null;
   const closed = market ? market.resolved || market.secondsLeft <= 0 : false;
+  const emptyPool = Boolean(market?.emptyPool);
   const lowSol = balances != null && balances.sol < 0.01;
   const lowUsdc = balances != null && balances.musdc < usd;
 
   function explainSignError(raw: string): string {
     if (/reject|denied|cancel/i.test(raw)) return "Signature request was rejected";
+    if (/insufficient liquidity/i.test(raw)) {
+      return "This PREDICT market has no pool liquidity. Seed the pool (demo), then try again.";
+    }
     if (/enough sol|insufficient.*(lamport|sol)|no record of a prior credit|0x1\b|debit an account/i.test(raw)) {
       const onDevnet =
         balances != null
@@ -271,8 +279,37 @@ function TradeReview({
     return raw.slice(0, 220);
   }
 
+  async function seedPool() {
+    setSeedBusy(true);
+    setResult(null);
+    try {
+      const res = await fetch("/api/solana/seed-liquidity", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ pda: review.pda }),
+      });
+      const json = (await res.json()) as { ok?: boolean; error?: string };
+      if (!json.ok) {
+        setResult({ error: json.error ?? "Could not seed pool" });
+        return;
+      }
+      setResult(null);
+      setReloadTick((n) => n + 1);
+    } catch {
+      setResult({ error: "Could not seed pool" });
+    } finally {
+      setSeedBusy(false);
+    }
+  }
+
   async function sign() {
     if (!wallet.publicKey || !wallet.signTransaction) return;
+    if (emptyPool) {
+      setResult({
+        error: "Pool is empty — seed demo liquidity before trading.",
+      });
+      return;
+    }
     if (balances != null && balances.sol < 0.01) {
       setResult({
         error: `Only ${balances.sol.toFixed(4)} SOL on Devnet. Switch Phantom to Devnet and fund via faucet.solana.com (mainnet balance does not count).`,
@@ -313,7 +350,9 @@ function TradeReview({
         const { mapAnchorError } = await import("@pm-amm/sdk");
         const mapped = mapAnchorError(e);
         if (mapped) {
-          setResult({ error: mapped.msg ?? mapped.name });
+          setResult({
+            error: explainSignError(mapped.msg ?? mapped.name),
+          });
           return;
         }
       } catch {
@@ -400,6 +439,22 @@ function TradeReview({
             </dd>
           </dl>
           {closed ? <p className="text-down">Market is closed to new trades.</p> : null}
+          {emptyPool ? (
+            <div className="space-y-2 text-down">
+              <p>
+                This market was launched with an empty pool, so swaps cannot fill.
+                Seed demo liquidity (paid by the app authority), then sign again.
+              </p>
+              <button
+                type="button"
+                onClick={() => void seedPool()}
+                disabled={seedBusy}
+                className="border border-signal px-3 py-2 uppercase tracking-wide text-signal hover:bg-signal/10 disabled:opacity-50"
+              >
+                {seedBusy ? "Seeding pool…" : "Seed demo liquidity"}
+              </button>
+            </div>
+          ) : null}
           {lowSol ? (
             <p className="text-down">
               Devnet SOL is too low for fees
@@ -413,7 +468,7 @@ function TradeReview({
             <button
               type="button"
               onClick={() => void sign()}
-              disabled={busy || !quote || closed || lowSol || lowUsdc}
+              disabled={busy || !quote || closed || emptyPool || lowSol || lowUsdc}
               className="mt-1 border border-signal bg-signal px-4 py-2 uppercase tracking-wide text-ink hover:opacity-90 disabled:opacity-50"
             >
               {busy ? "Waiting for wallet…" : "Sign transaction"}

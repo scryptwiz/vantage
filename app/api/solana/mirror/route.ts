@@ -5,6 +5,7 @@ import { parseMarketEndMs } from "@/lib/format-market-time";
 import { getMarketCaseById } from "@/lib/intel-live";
 import { signingPmAmm } from "@/lib/pm-amm/client";
 import { getAuthority } from "@/lib/solana/authority";
+import { bootstrapDepositUsdc } from "@/lib/solana/bootstrap-deposit";
 import { explorerTxUrl } from "@/lib/solana/connection";
 import { getMirrorByConditionId } from "@/lib/venues";
 
@@ -112,11 +113,10 @@ export async function POST(request: Request) {
     9900,
     Math.max(100, Math.round(market.yes_price * 10_000))
   );
-  // Default 0 — authority often has SOL but no mUSDC (faucet capped).
   const depositUsdc =
     body.depositUsdc != null
       ? Math.max(0, Number(body.depositUsdc) || 0)
-      : Number(process.env.MIRROR_DEPOSIT_USDC ?? 0);
+      : bootstrapDepositUsdc();
   const name = mirrorName(market);
 
   let created: { marketId: number; marketPda: string; signature: string };
@@ -134,7 +134,7 @@ export async function POST(request: Request) {
       mapped?.name === "InvalidDuration"
         ? "PREDICT rejected the market duration — try another contract"
         : /insufficient|0x1\b|debit an account|could not find account/i.test(raw)
-          ? "Authority wallet needs devnet SOL and mUSDC (or set MIRROR_DEPOSIT_USDC=0)"
+          ? "Authority wallet needs Devnet SOL and mUSDC to seed the pool"
           : mapped?.msg ?? raw.slice(0, 200);
     return NextResponse.json({ ok: false, error: hint }, { status: 502 });
   }

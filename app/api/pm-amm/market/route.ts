@@ -1,7 +1,7 @@
 import { PublicKey } from "@solana/web3.js";
 import { NextResponse } from "next/server";
 import { readOnlyPmAmm, toPmAmmMarket } from "@/lib/pm-amm/client";
-import { quoteSwap } from "@/lib/pm-amm/helpers";
+import { marketState, quoteSwap } from "@/lib/pm-amm/helpers";
 
 export const runtime = "nodejs";
 
@@ -24,6 +24,10 @@ export async function GET(request: Request) {
       return NextResponse.json({ ok: false, error: "Market not found" }, { status: 404 });
     }
     const market = toPmAmmMarket(pda, account);
+    const state = marketState(account);
+    /** Approximate USDC depth from YES+NO reserves (human units). */
+    const liquidityUsdc = Math.max(0, (state.x + state.y) / 1e6);
+    const emptyPool = state.lEff <= 0 || liquidityUsdc < 0.5;
 
     let quote: {
       contracts: number;
@@ -31,7 +35,7 @@ export async function GET(request: Request) {
       fee: number;
       minOut: number;
     } | null = null;
-    if (usd > 0 && !market.resolved && market.secondsLeft > 0) {
+    if (usd > 0 && !market.resolved && market.secondsLeft > 0 && !emptyPool) {
       const q = quoteSwap(account, side === "yes" ? "usdcToYes" : "usdcToNo", Math.round(usd * 1e6));
       const contracts = q.out / 1e6;
       quote = {
@@ -52,6 +56,8 @@ export async function GET(request: Request) {
         resolved: market.resolved,
         winner: market.winner,
         url: market.url,
+        liquidityUsdc,
+        emptyPool,
       },
       quote,
     });

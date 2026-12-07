@@ -9,6 +9,7 @@ import {
   type TargetVenue,
 } from "@/lib/proposed-markets";
 import { getAuthority } from "@/lib/solana/authority";
+import { bootstrapDepositUsdc } from "@/lib/solana/bootstrap-deposit";
 import { explorerTxUrl } from "@/lib/solana/connection";
 
 export const runtime = "nodejs";
@@ -130,23 +131,23 @@ export async function POST(request: Request) {
   const durationSecs = durationFromEnd(body.endAt);
   const name = truncateBytes(question.replace(/\s+/g, " ").trim(), 64);
 
+  const depositUsdc = bootstrapDepositUsdc();
   let created: { marketId: number; marketPda: string; signature: string };
   try {
     created = await signingPmAmm(authority).send.createMarket({
       name,
       durationSecs,
       initialPriceBps: 5000,
+      depositUsdc,
     });
   } catch (e) {
     const mapped = mapAnchorError(e);
     const raw = e instanceof Error ? e.message : String(e);
-    return NextResponse.json(
-      {
-        ok: false,
-        error: mapped?.msg ?? raw.slice(0, 200),
-      },
-      { status: 502 }
-    );
+    const error =
+      /insufficient|0x1\b|debit an account|could not find account/i.test(raw)
+        ? "Authority needs Devnet SOL + mUSDC to seed the pool (or set MIRROR_DEPOSIT_USDC)"
+        : (mapped?.msg ?? raw.slice(0, 200));
+    return NextResponse.json({ ok: false, error }, { status: 502 });
   }
 
   const row = await createProposedMarket({
