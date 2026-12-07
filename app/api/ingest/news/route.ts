@@ -31,6 +31,19 @@ export async function POST(request: Request) {
     const events = [...rss.events, ...x.events];
     const feeds = [...rss.feeds, ...x.feeds];
     const upsert = await upsertUnifiedEvents(events);
+    // Only hard-fail when nothing could be stored.
+    if (events.length > 0 && upsert.inserted + upsert.updated === 0) {
+      return Response.json(
+        {
+          ok: false,
+          error: upsert.errors[0] ?? "All upserts failed",
+          fetched: events.length,
+          upsert_errors: upsert.errors,
+        },
+        { status: 500 }
+      );
+    }
+
     const embed = await embedPendingNews(embedLimit);
     const feedErrors = feeds.filter((f) => !f.ok);
 
@@ -44,6 +57,8 @@ export async function POST(request: Request) {
       feed_errors: feedErrors.length,
       inserted: upsert.inserted,
       updated: upsert.updated,
+      failed: upsert.failed,
+      upsert_errors: upsert.errors,
       ingested: upsert.inserted,
       skipped: upsert.updated,
       embedded: embed.embedded,
