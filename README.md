@@ -50,6 +50,7 @@ bun run dev
 | `LEDGER_PROGRAM_ID` | Optional. Unset → Memo commitments |
 | `JUP_API_KEY` | Optional. Keyless Jupiter is ~0.5 rps |
 | `MIRROR_DEPOSIT_USDC` | Liquidity seeded on Launch (default 0; needs mUSDC if > 0) |
+| `MONID_API_KEY` | Reddit ingest via [Monid Reddit tools](https://app.monid.ai/tools/reddit) (no Reddit OAuth) |
 
 Fund the authority on [faucet.solana.com](https://faucet.solana.com) (devnet SOL)
 and claim test mUSDC from Portfolio or

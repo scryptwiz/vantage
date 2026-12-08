@@ -63,12 +63,20 @@ function formatDeadlineLabel(dateValue: string): string {
   );
 }
 
-export function CreateMarketClient() {
+export function CreateMarketClient({
+  initialQuestion,
+}: {
+  initialQuestion?: string;
+} = {}) {
   const router = useRouter();
   const { publicKey, signMessage } = useWallet();
   const { setVisible } = useWalletModal();
-  const [question, setQuestion] = useState("");
-  const [resolution, setResolution] = useState("");
+  const [question, setQuestion] = useState(initialQuestion?.trim() ?? "");
+  const [resolution, setResolution] = useState(
+    initialQuestion
+      ? "Resolves from primary reporting on the linked story."
+      : ""
+  );
   const [deadline, setDeadline] = useState(defaultDeadlineIso);
   const [venue, setVenue] = useState<"predict" | "kash" | "world">("predict");
   const [busy, setBusy] = useState(false);

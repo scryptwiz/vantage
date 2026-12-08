@@ -6,6 +6,7 @@ import {
   executionComparison,
   loadRadarUniverse,
   priceAnomalies,
+  unmatchedNewsGaps,
   volumeSpikes,
   type RadarMarket,
 } from "@/lib/radar";
@@ -173,6 +174,52 @@ async function Catalysts() {
   );
 }
 
+async function NoMarketYet() {
+  const gaps = await unmatchedNewsGaps(await universe(), 12);
+  if (gaps.length === 0) {
+    return <Empty text="Every recent headline maps to an open market right now." />;
+  }
+  return (
+    <ul>
+      {gaps.map((g) => (
+        <li key={g.newsId} className="border-b border-border px-3 py-2.5 last:border-b-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="border border-down/50 bg-down/10 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wide text-down">
+              No market yet
+            </span>
+            <span className="font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
+              {g.source} · {formatRelativeTime(g.publishedAt)} ago
+            </span>
+          </div>
+          {g.url ? (
+            <a
+              href={g.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-1 block text-sm font-medium tracking-tight hover:text-signal"
+            >
+              {g.headline}
+            </a>
+          ) : (
+            <p className="mt-1 text-sm font-medium tracking-tight">{g.headline}</p>
+          )}
+          <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
+            <p className="min-w-0 truncate text-xs text-muted-foreground">
+              Suggested · {g.suggestedQuestion}
+            </p>
+            <Link
+              href={`/create?q=${encodeURIComponent(g.suggestedQuestion)}`}
+              className="shrink-0 font-mono text-[11px] uppercase tracking-wide text-signal hover:underline"
+            >
+              Create market →
+            </Link>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 async function Execution() {
   const rows = await executionComparison(100);
   if (rows.length === 0) {
@@ -270,6 +317,15 @@ export default function RadarPage() {
         >
           <Suspense fallback={<Loading />}>
             <Catalysts />
+          </Suspense>
+        </Panel>
+        <Panel
+          title="No market yet"
+          hint="Recent news that does not clearly match any open market — create one if it matters"
+          className="lg:col-span-2"
+        >
+          <Suspense fallback={<Loading />}>
+            <NoMarketYet />
           </Suspense>
         </Panel>
         <Panel

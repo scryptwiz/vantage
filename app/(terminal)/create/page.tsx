@@ -2,7 +2,14 @@ import { CreateMarketClient } from "@/components/create/create-market-client";
 
 export const metadata = { title: "Create market · Vantage" };
 
-export default function CreateMarketPage() {
+export default async function CreateMarketPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string }>;
+}) {
+  const { q } = await searchParams;
+  const initialQuestion = typeof q === "string" ? q.trim().slice(0, 280) : "";
+
   return (
     <div className="flex flex-col">
       <div className="border-b border-border px-4 py-4 md:px-6">
@@ -12,7 +19,7 @@ export default function CreateMarketPage() {
           list it.
         </p>
       </div>
-      <CreateMarketClient />
+      <CreateMarketClient initialQuestion={initialQuestion || undefined} />
     </div>
   );
 }

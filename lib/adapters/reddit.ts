@@ -1,8 +1,12 @@
-import { XMLParser } from "fast-xml-parser";
 import { contentHash } from "@/lib/hash";
+import { hasMonidKey, monidRun } from "@/lib/monid/client";
 import type { UnifiedEvent } from "@/types/unified-event";
 
-/** Public subreddit feeds — allowlist for prediction-market verticals. */
+/**
+ * Reddit ingest via Monid (preferred) — no Reddit OAuth / public rate limits.
+ * @see https://app.monid.ai/tools/reddit
+ * @see https://monid.ai/tools/reddit.md
+ */
 export const ALLOWED_REDDIT_SUBREDDITS = [
   { platform: "reddit_worldnews", subreddit: "worldnews" },
   { platform: "reddit_politics", subreddit: "politics" },
@@ -16,112 +20,159 @@ export const ALLOWED_REDDIT_SUBREDDITS = [
   { platform: "reddit_polymarket", subreddit: "Polymarket" },
 ] as const;
 
-const USER_AGENT =
-  "web:VantagePredictionMarket:v1.0 (news ingest; contact=local-dev)";
-
 const PER_SUBREDDIT_LIMIT = 15;
-/** Gap between public (non-OAuth) requests to reduce 429s. */
-const PUBLIC_GAP_MS = 1_200;
-
-const parser = new XMLParser({
-  ignoreAttributes: false,
-  attributeNamePrefix: "@_",
-});
 
 export type RedditFeedResult = {
   platform: string;
   ok: boolean;
   count: number;
   error?: string;
+  via?: "monid" | "none";
 };
 
-type RedditJsonChild = {
-  kind?: string;
-  data?: {
-    id?: string;
-    title?: string;
-    selftext?: string;
-    permalink?: string;
-    created_utc?: number;
-    author?: string;
-    stickied?: boolean;
-    over_18?: boolean;
-  };
-};
-
-type AtomEntry = {
-  title?: string | { "#text"?: string };
+type LoosePost = {
   id?: string;
-  link?:
-    | string
-    | { "@_href"?: string }
-    | Array<{ "@_href"?: string; "@_rel"?: string }>;
-  published?: string;
-  updated?: string;
-  content?: string | { "#text"?: string };
-  author?: { name?: string };
-  category?: { "@_term"?: string } | Array<{ "@_term"?: string }>;
+  postId?: string;
+  name?: string;
+  title?: string;
+  selftext?: string;
+  body?: string;
+  text?: string;
+  content?: string;
+  permalink?: string;
+  url?: string;
+  link?: string;
+  created_utc?: number;
+  createdUtc?: number;
+  createdAt?: string | number;
+  created?: string | number;
+  author?: string | { name?: string };
+  stickied?: boolean;
+  over_18?: boolean;
+  over18?: boolean;
+  nsfw?: boolean;
 };
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+function asArray(value: unknown): unknown[] {
+  if (Array.isArray(value)) return value;
+  if (value == null) return [];
+  return [value];
 }
 
-function titleOf(value: AtomEntry["title"]): string {
-  if (typeof value === "string") return value.trim();
-  if (value?.["#text"]) return String(value["#text"]).trim();
-  return "";
-}
-
-function linkOf(entry: AtomEntry): string {
-  const link = entry.link;
-  if (typeof link === "string") return link;
-  if (Array.isArray(link)) {
-    const alt = link.find((l) => l["@_rel"] === "alternate") ?? link[0];
-    return alt?.["@_href"] ?? "";
+function pickPosts(output: unknown): LoosePost[] {
+  if (!output) return [];
+  if (Array.isArray(output)) {
+    return output.flatMap((row) => {
+      if (!row || typeof row !== "object") return [];
+      const o = row as Record<string, unknown>;
+      if (typeof o.title === "string") return [row as LoosePost];
+      if (Array.isArray(o.posts)) return o.posts as LoosePost[];
+      if (Array.isArray(o.data)) return o.data as LoosePost[];
+      if (Array.isArray(o.children)) {
+        return (o.children as Array<{ data?: LoosePost } | LoosePost>).map(
+          (c) => (("data" in c && c.data ? c.data : c) as LoosePost)
+        );
+      }
+      return [];
+    });
   }
-  return link?.["@_href"] ?? "";
+  if (typeof output !== "object") return [];
+  const root = output as Record<string, unknown>;
+  for (const key of ["posts", "items", "results", "data", "children"]) {
+    const v = root[key];
+    if (Array.isArray(v) && v.length) {
+      if (key === "children") {
+        return v.map((c) => {
+          if (c && typeof c === "object" && "data" in c) {
+            return (c as { data: LoosePost }).data;
+          }
+          return c as LoosePost;
+        });
+      }
+      if (key === "data") {
+        const first = v[0];
+        if (first && typeof first === "object" && "title" in (first as object)) {
+          return v as LoosePost[];
+        }
+        const nested = (first as { children?: unknown })?.children;
+        if (Array.isArray(nested)) {
+          return nested.map((c) =>
+            c && typeof c === "object" && "data" in c
+              ? (c as { data: LoosePost }).data
+              : (c as LoosePost)
+          );
+        }
+      }
+      return v as LoosePost[];
+    }
+  }
+  // TikHub-style feed cells mixed with ads — keep anything with a title + id-like field.
+  const cells = asArray(root.feed ?? root.elements ?? root.list);
+  return cells.filter(
+    (c): c is LoosePost =>
+      Boolean(c && typeof c === "object" && typeof (c as LoosePost).title === "string")
+  );
 }
 
-function contentOf(entry: AtomEntry): string {
-  const c = entry.content;
-  if (typeof c === "string") return c;
-  if (c?.["#text"]) return String(c["#text"]);
-  return "";
+function authorName(author: LoosePost["author"]): string | undefined {
+  if (!author) return undefined;
+  if (typeof author === "string") return author.replace(/^u\//, "");
+  return author.name?.replace(/^u\//, "");
 }
 
-function stripHtml(value: string): string {
-  return value.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+function postId(post: LoosePost): string | null {
+  const raw = post.id ?? post.postId ?? post.name;
+  if (!raw) return null;
+  const id = String(raw);
+  return id.startsWith("t3_") ? id.slice(3) : id;
 }
 
-function isNsfwEntry(entry: AtomEntry): boolean {
-  const cats = entry.category
-    ? Array.isArray(entry.category)
-      ? entry.category
-      : [entry.category]
-    : [];
-  return cats.some((c) => (c["@_term"] ?? "").toLowerCase() === "nsfw");
+function publishedIso(post: LoosePost): string {
+  if (typeof post.created_utc === "number") {
+    return new Date(post.created_utc * 1000).toISOString();
+  }
+  if (typeof post.createdUtc === "number") {
+    return new Date(post.createdUtc * 1000).toISOString();
+  }
+  for (const v of [post.createdAt, post.created]) {
+    if (typeof v === "number") {
+      return new Date(v > 1e12 ? v : v * 1000).toISOString();
+    }
+    if (typeof v === "string" && v.trim()) {
+      const ms = Date.parse(v);
+      if (Number.isFinite(ms)) return new Date(ms).toISOString();
+    }
+  }
+  return new Date().toISOString();
 }
 
-function normaliseAtomEntry(
-  entry: AtomEntry,
-  platform: string
+function permalinkOf(post: LoosePost, id: string, subreddit: string): string {
+  const raw = post.permalink ?? post.url ?? post.link;
+  if (raw?.startsWith("http")) return raw;
+  if (raw?.startsWith("/")) return `https://www.reddit.com${raw}`;
+  return `https://www.reddit.com/r/${subreddit}/comments/${id}`;
+}
+
+function normaliseMonidPost(
+  post: LoosePost,
+  platform: string,
+  subreddit: string
 ): UnifiedEvent | null {
-  const headline = titleOf(entry.title);
-  if (!headline || isNsfwEntry(entry)) return null;
+  const id = postId(post);
+  const headline = post.title?.trim();
+  if (!id || !headline) return null;
+  if (post.stickied || post.over_18 || post.over18 || post.nsfw) return null;
 
-  const url = linkOf(entry);
-  const body = stripHtml(contentOf(entry) || headline).slice(0, 4000);
-  const publishedRaw =
-    entry.published ?? entry.updated ?? new Date().toISOString();
-  let publishedIso: string;
-  try {
-    publishedIso = new Date(publishedRaw).toISOString();
-  } catch {
-    publishedIso = new Date().toISOString();
-  }
+  const body = (
+    post.selftext?.trim() ||
+    post.body?.trim() ||
+    post.text?.trim() ||
+    post.content?.trim() ||
+    headline
+  ).slice(0, 4000);
   const now = new Date().toISOString();
-  const dedupeKey = entry.id?.trim() || url || headline;
+  const dedupeKey = `t3_${id}`;
+  const author = authorName(post.author);
 
   return {
     id: crypto.randomUUID(),
@@ -130,237 +181,104 @@ function normaliseAtomEntry(
     headline,
     summary: body.slice(0, 300),
     body_text: body,
-    published_at: publishedIso,
+    published_at: publishedIso(post),
     ingested_at: now,
     sector: [],
     entities: [],
     geo_tags: [],
     keywords: [],
     news_meta: {
-      url: url || `urn:reddit:${platform}:${contentHash(dedupeKey, platform)}`,
-      author: entry.author?.name ? `u/${entry.author.name}` : undefined,
+      url: permalinkOf(post, id, subreddit),
+      author: author ? `u/${author}` : undefined,
     },
     content_hash: contentHash(dedupeKey, platform),
   };
 }
 
-function normaliseJsonPost(
-  child: RedditJsonChild,
-  platform: string
-): UnifiedEvent | null {
-  const post = child.data;
-  if (!post?.id || !post.title?.trim()) return null;
-  if (post.stickied || post.over_18) return null;
-
-  const headline = post.title.trim();
-  const body = (post.selftext?.trim() || headline).slice(0, 4000);
-  const permalink = post.permalink?.startsWith("http")
-    ? post.permalink
-    : `https://www.reddit.com${post.permalink ?? `/comments/${post.id}`}`;
-  const published =
-    typeof post.created_utc === "number"
-      ? new Date(post.created_utc * 1000).toISOString()
-      : new Date().toISOString();
-  const now = new Date().toISOString();
-  const dedupeKey = `t3_${post.id}`;
-
-  return {
-    id: crypto.randomUUID(),
-    source_type: "news",
-    source_platform: platform,
-    headline,
-    summary: body.slice(0, 300),
-    body_text: body,
-    published_at: published,
-    ingested_at: now,
-    sector: [],
-    entities: [],
-    geo_tags: [],
-    keywords: [],
-    news_meta: {
-      url: permalink,
-      author: post.author ? `u/${post.author}` : undefined,
-    },
-    content_hash: contentHash(dedupeKey, platform),
-  };
-}
-
-function atomEntries(doc: unknown): AtomEntry[] {
-  if (!doc || typeof doc !== "object") return [];
-  const feed = (doc as { feed?: { entry?: AtomEntry | AtomEntry[] } }).feed;
-  if (!feed?.entry) return [];
-  return Array.isArray(feed.entry) ? feed.entry : [feed.entry];
-}
-
-async function redditOAuthToken(): Promise<string | null> {
-  const clientId = process.env.REDDIT_CLIENT_ID?.trim();
-  const clientSecret = process.env.REDDIT_CLIENT_SECRET?.trim();
-  if (!clientId || !clientSecret) return null;
-
-  const basic = Buffer.from(`${clientId}:${clientSecret}`).toString("base64");
-  const res = await fetch("https://www.reddit.com/api/v1/access_token", {
-    method: "POST",
-    headers: {
-      Authorization: `Basic ${basic}`,
-      "Content-Type": "application/x-www-form-urlencoded",
-      "User-Agent": USER_AGENT,
-    },
-    body: "grant_type=client_credentials",
-    signal: AbortSignal.timeout(10_000),
-    next: { revalidate: 0 },
+async function fetchViaLitescrape(
+  subreddit: string
+): Promise<{ posts: LoosePost[]; error?: string }> {
+  const result = await monidRun("litescrape", "/reddit/subreddit-posts", {
+    subreddit,
+    sort: "hot",
+    limit: PER_SUBREDDIT_LIMIT,
   });
-  if (!res.ok) return null;
-  const body = (await res.json()) as { access_token?: string };
-  return body.access_token?.trim() || null;
+  if (result.error) return { posts: [], error: result.error };
+  if (result.status && result.status !== "COMPLETED") {
+    return { posts: [], error: `Monid status ${result.status}` };
+  }
+  const http = result.providerResponse?.httpStatus ?? 200;
+  if (http >= 400) {
+    return { posts: [], error: `Provider HTTP ${http}` };
+  }
+  return { posts: pickPosts(result.output).slice(0, PER_SUBREDDIT_LIMIT) };
 }
 
-async function fetchOauthListing(
-  feed: (typeof ALLOWED_REDDIT_SUBREDDITS)[number],
-  token: string
-): Promise<{ events: UnifiedEvent[]; error?: string }> {
-  const url = new URL(
-    `https://oauth.reddit.com/r/${feed.subreddit}/hot`
+async function fetchViaTikhub(
+  subreddit: string
+): Promise<{ posts: LoosePost[]; error?: string }> {
+  const result = await monidRun(
+    "tikhub",
+    "/api/v1/reddit/app/fetch_subreddit_feed",
+    {
+      subreddit_name: subreddit,
+      sort: "HOT",
+    }
   );
-  url.searchParams.set("limit", String(PER_SUBREDDIT_LIMIT));
-  url.searchParams.set("raw_json", "1");
-
-  const res = await fetch(url.toString(), {
-    headers: {
-      Authorization: `Bearer ${token}`,
-      Accept: "application/json",
-      "User-Agent": USER_AGENT,
-    },
-    signal: AbortSignal.timeout(10_000),
-    next: { revalidate: 0 },
-  });
-  if (!res.ok) {
-    return { events: [], error: `OAuth HTTP ${res.status}` };
+  if (result.error) return { posts: [], error: result.error };
+  if (result.status && result.status !== "COMPLETED") {
+    return { posts: [], error: `Monid status ${result.status}` };
   }
-  const doc = (await res.json()) as {
-    data?: { children?: RedditJsonChild[] };
-  };
-  const events: UnifiedEvent[] = [];
-  for (const child of doc.data?.children ?? []) {
-    const event = normaliseJsonPost(child, feed.platform);
-    if (event) events.push(event);
+  const http = result.providerResponse?.httpStatus ?? 200;
+  if (http >= 400) {
+    return { posts: [], error: `Provider HTTP ${http}` };
   }
-  return { events };
-}
-
-async function fetchRss(
-  feed: (typeof ALLOWED_REDDIT_SUBREDDITS)[number]
-): Promise<{ events: UnifiedEvent[]; error?: string }> {
-  const url = `https://www.reddit.com/r/${feed.subreddit}/.rss`;
-  const res = await fetch(url, {
-    headers: {
-      Accept:
-        "application/rss+xml, application/atom+xml, application/xml, text/xml, */*",
-      "User-Agent": USER_AGENT,
-    },
-    signal: AbortSignal.timeout(10_000),
-    next: { revalidate: 0 },
-  });
-  if (!res.ok) {
-    return { events: [], error: `RSS HTTP ${res.status}` };
-  }
-  const xml = await res.text();
-  const doc = parser.parse(xml);
-  const events: UnifiedEvent[] = [];
-  for (const entry of atomEntries(doc).slice(0, PER_SUBREDDIT_LIMIT)) {
-    const event = normaliseAtomEntry(entry, feed.platform);
-    if (event) events.push(event);
-  }
-  return { events };
-}
-
-async function fetchPublicJson(
-  feed: (typeof ALLOWED_REDDIT_SUBREDDITS)[number]
-): Promise<{ events: UnifiedEvent[]; error?: string }> {
-  const url = new URL(
-    `https://www.reddit.com/r/${feed.subreddit}/hot.json`
-  );
-  url.searchParams.set("limit", String(PER_SUBREDDIT_LIMIT));
-  url.searchParams.set("raw_json", "1");
-
-  const res = await fetch(url.toString(), {
-    headers: {
-      Accept: "application/json",
-      "User-Agent": USER_AGENT,
-    },
-    signal: AbortSignal.timeout(10_000),
-    next: { revalidate: 0 },
-  });
-  if (!res.ok) {
-    return { events: [], error: `JSON HTTP ${res.status}` };
-  }
-  const doc = (await res.json()) as {
-    data?: { children?: RedditJsonChild[] };
-  };
-  const events: UnifiedEvent[] = [];
-  for (const child of doc.data?.children ?? []) {
-    const event = normaliseJsonPost(child, feed.platform);
-    if (event) events.push(event);
-  }
-  return { events };
+  return { posts: pickPosts(result.output).slice(0, PER_SUBREDDIT_LIMIT) };
 }
 
 async function fetchOneSubreddit(
-  feed: (typeof ALLOWED_REDDIT_SUBREDDITS)[number],
-  oauthToken: string | null
+  feed: (typeof ALLOWED_REDDIT_SUBREDDITS)[number]
 ): Promise<{ events: UnifiedEvent[]; result: RedditFeedResult }> {
   try {
-    if (oauthToken) {
-      const oauth = await fetchOauthListing(feed, oauthToken);
-      if (oauth.events.length > 0) {
-        return {
-          events: oauth.events,
-          result: {
-            platform: feed.platform,
-            ok: true,
-            count: oauth.events.length,
-          },
-        };
-      }
-      if (oauth.error) {
-        return {
-          events: [],
-          result: {
-            platform: feed.platform,
-            ok: false,
-            count: 0,
-            error: oauth.error,
-          },
-        };
-      }
+    let posts: LoosePost[] = [];
+    let lastError: string | undefined;
+
+    const lite = await fetchViaLitescrape(feed.subreddit);
+    posts = lite.posts;
+    lastError = lite.error;
+
+    if (posts.length === 0) {
+      const tik = await fetchViaTikhub(feed.subreddit);
+      posts = tik.posts;
+      lastError = tik.error || lastError;
     }
 
-    const rss = await fetchRss(feed);
-    if (rss.events.length > 0) {
-      return {
-        events: rss.events,
-        result: { platform: feed.platform, ok: true, count: rss.events.length },
-      };
+    const events: UnifiedEvent[] = [];
+    for (const post of posts) {
+      const event = normaliseMonidPost(post, feed.platform, feed.subreddit);
+      if (event) events.push(event);
     }
 
-    const json = await fetchPublicJson(feed);
-    if (json.events.length > 0) {
+    if (events.length === 0) {
       return {
-        events: json.events,
+        events: [],
         result: {
           platform: feed.platform,
-          ok: true,
-          count: json.events.length,
+          ok: false,
+          count: 0,
+          error: lastError || "empty feed",
+          via: "monid",
         },
       };
     }
 
     return {
-      events: [],
+      events,
       result: {
         platform: feed.platform,
-        ok: false,
-        count: 0,
-        error: json.error || rss.error || "empty feed",
+        ok: true,
+        count: events.length,
+        via: "monid",
       },
     };
   } catch (error) {
@@ -371,6 +289,7 @@ async function fetchOneSubreddit(
         ok: false,
         count: 0,
         error: error instanceof Error ? error.message : "fetch failed",
+        via: "monid",
       },
     };
   }
@@ -380,18 +299,26 @@ export async function fetchAllowlistedReddit(): Promise<{
   events: UnifiedEvent[];
   feeds: RedditFeedResult[];
 }> {
+  if (!hasMonidKey()) {
+    return {
+      events: [],
+      feeds: ALLOWED_REDDIT_SUBREDDITS.map((f) => ({
+        platform: f.platform,
+        ok: false,
+        count: 0,
+        error: "MONID_API_KEY not set — add key from app.monid.ai/access/api-keys",
+        via: "none" as const,
+      })),
+    };
+  }
+
   const events: UnifiedEvent[] = [];
   const feeds: RedditFeedResult[] = [];
-  const list = [...ALLOWED_REDDIT_SUBREDDITS];
-  const oauthToken = await redditOAuthToken().catch(() => null);
 
-  for (let i = 0; i < list.length; i++) {
-    if (!oauthToken && i > 0) await sleep(PUBLIC_GAP_MS);
-    const { events: batchEvents, result } = await fetchOneSubreddit(
-      list[i],
-      oauthToken
-    );
-    events.push(...batchEvents);
+  // Sequential to keep Monid spend predictable on cron.
+  for (const feed of ALLOWED_REDDIT_SUBREDDITS) {
+    const { events: batch, result } = await fetchOneSubreddit(feed);
+    events.push(...batch);
     feeds.push(result);
   }
 
