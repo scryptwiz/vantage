@@ -340,14 +340,9 @@ async function fetchGammaMarketByConditionIds(
   return normalisePolymarketContract(data[0]!);
 }
 
-/** Nested / inactive outcomes often missing from condition_ids — resolve via parent event. */
-export async function fetchPolymarketMarketInEvent(
-  conditionId: string,
-  eventSlug: string
-): Promise<UnifiedEvent | null> {
-  const id = conditionId.trim();
+async function fetchGammaEventBySlug(eventSlug: string): Promise<GammaEvent | null> {
   const slug = eventSlug.trim();
-  if (!id || !slug) return null;
+  if (!slug) return null;
   const url = `https://gamma-api.polymarket.com/events?slug=${encodeURIComponent(slug)}`;
   const res = await fetch(url, {
     headers: { Accept: "application/json" },
@@ -360,6 +355,19 @@ export async function fetchPolymarketMarketInEvent(
   const data = (await res.json()) as GammaEvent[];
   const ev = Array.isArray(data) ? data[0] : null;
   if (!ev?.id || !ev.title) return null;
+  return ev;
+}
+
+/** Nested / inactive outcomes often missing from condition_ids — resolve via parent event. */
+export async function fetchPolymarketMarketInEvent(
+  conditionId: string,
+  eventSlug: string
+): Promise<UnifiedEvent | null> {
+  const id = conditionId.trim();
+  const slug = eventSlug.trim();
+  if (!id || !slug) return null;
+  const ev = await fetchGammaEventBySlug(slug);
+  if (!ev?.id || !ev.title) return null;
   const parent = {
     event_id: String(ev.id),
     event_title: ev.title.trim(),
@@ -370,6 +378,28 @@ export async function fetchPolymarketMarketInEvent(
     return normalisePolymarketContract(raw, parent);
   }
   return null;
+}
+
+/** Open legs under one Polymarket event (Barcelona / Draw / Man City, etc.). */
+export async function fetchPolymarketEventOpenMarkets(
+  eventSlug: string
+): Promise<UnifiedEvent[]> {
+  const slug = eventSlug.trim();
+  if (!slug) return [];
+  const ev = await fetchGammaEventBySlug(slug);
+  if (!ev?.id || !ev.title) return [];
+  const parent = {
+    event_id: String(ev.id),
+    event_title: ev.title.trim(),
+    event_slug: ev.slug?.trim() || slug,
+    tags: ev.tags,
+  };
+  const out: UnifiedEvent[] = [];
+  for (const raw of openMarketsSorted(ev)) {
+    const normalised = normalisePolymarketContract(raw, parent);
+    if (normalised) out.push(normalised);
+  }
+  return out;
 }
 
 async function fetchClobMarketByConditionId(

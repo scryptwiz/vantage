@@ -32,6 +32,11 @@ export interface VenueMarket {
   /** Other venues listing the same contract (matched by Polymarket conditionId). */
   alsoOn: Array<LiveTerminalVenue>;
   conditionId: string | null;
+  /** Parent event for grouping (Barcelona vs Man City → multiple legs). */
+  eventId?: string | null;
+  eventTitle?: string | null;
+  /** Leg label under the parent (e.g. Draw, Map 1 Winner). */
+  legTitle?: string | null;
 }
 
 export type SectorId =

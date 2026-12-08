@@ -95,8 +95,9 @@ export function polymarketToVenue(
 }
 
 export function jupiterToVenue(m: JupiterMarket): VenueMarket {
-  const title =
-    m.title && m.title !== m.eventTitle ? `${m.eventTitle} · ${m.title}` : m.eventTitle;
+  const leg =
+    m.title && m.title !== m.eventTitle ? m.title : null;
+  const title = leg ? `${m.eventTitle} · ${leg}` : m.eventTitle;
   return {
     venue: "jupiter",
     id: m.marketId,
@@ -112,6 +113,9 @@ export function jupiterToVenue(m: JupiterMarket): VenueMarket {
     externalUrl: m.url,
     alsoOn: m.provider === "polymarket" && m.conditionId ? ["polymarket"] : [],
     conditionId: m.conditionId,
+    eventId: m.eventId,
+    eventTitle: m.eventTitle,
+    legTitle: leg,
   };
 }
 

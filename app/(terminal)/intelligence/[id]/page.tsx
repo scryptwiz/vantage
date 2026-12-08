@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CaseAnalyzeButton } from "@/components/intelligence/case-analyze-button";
 import { CaseSkeleton } from "@/components/intelligence/case-skeleton";
+import { EventSiblings } from "@/components/intelligence/event-siblings";
 import { LiveTradesPanel } from "@/components/intelligence/live-trades-panel";
 import { PriceCards } from "@/components/intelligence/price-cards";
 import { ProbabilityChart } from "@/components/intelligence/probability-chart";
@@ -141,6 +142,14 @@ async function TradeCase({
               </p>
             ) : null}
           </div>
+
+          <Suspense fallback={null}>
+            <EventSiblings
+              eventSlug={item.event_slug}
+              currentId={item.id}
+              eventTitle={item.event_title}
+            />
+          </Suspense>
 
           <div className="mt-4 grid gap-3 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
             <ProbabilityChart points={history} />

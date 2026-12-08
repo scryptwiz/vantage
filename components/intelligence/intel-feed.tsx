@@ -141,6 +141,9 @@ function SubMarketRow({
   );
 }
 
+const PREVIEW_LEGS = 4;
+const EXPANDED_PAGE = 8;
+
 function EventGroup({
   group,
   alsoOn,
@@ -151,6 +154,7 @@ function EventGroup({
   const markets = Array.isArray(group.markets) ? group.markets : [];
   const multi = markets.length > 1;
   const [open, setOpen] = useState(false);
+  const [showAll, setShowAll] = useState(false);
 
   if (markets.length === 0) return null;
 
@@ -206,12 +210,19 @@ function EventGroup({
   }
 
   const firstEnds = endsInLine(markets[0]!);
+  const preview = markets
+    .slice(0, PREVIEW_LEGS)
+    .map((m) => m.group_item_title || m.headline)
+    .filter(Boolean);
+  const visible = showAll ? markets : markets.slice(0, EXPANDED_PAGE);
+  const hiddenCount = markets.length - visible.length;
 
   return (
     <li className="border-b border-border">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
         className={cn(
           "grid w-full grid-cols-1 gap-2 px-4 py-3.5 text-left transition-colors hover:bg-muted/40 md:items-center md:gap-3 md:px-6",
           COL
@@ -225,7 +236,7 @@ function EventGroup({
             {group.event_title}
           </p>
           <p className="mt-0.5 font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
-            <VenueTag alsoOn={groupAlsoOn} /> · {markets.length} outcomes
+            <VenueTag alsoOn={groupAlsoOn} /> · {markets.length} markets
             {firstEnds ? (
               <span className="normal-case tracking-normal">
                 {" "}
@@ -233,6 +244,14 @@ function EventGroup({
               </span>
             ) : null}
           </p>
+          {!open && preview.length > 0 ? (
+            <p className="mt-1 truncate text-[11px] text-muted-foreground">
+              {preview.join(" · ")}
+              {markets.length > PREVIEW_LEGS
+                ? ` · +${markets.length - PREVIEW_LEGS} more`
+                : ""}
+            </p>
+          ) : null}
         </div>
         <p className="hidden font-mono text-[11px] uppercase tracking-wide text-muted-foreground md:block">
           {categoryLabel(group.category)}
@@ -245,17 +264,28 @@ function EventGroup({
         <p className="font-mono text-xs tabular-nums text-muted-foreground md:text-right">
           {formatVol(group.volume_24h)}
         </p>
-        <p className="font-mono text-[11px] uppercase tracking-wide text-muted-foreground md:text-right">
+        <p className="font-mono text-[11px] uppercase tracking-wide text-signal md:text-right">
           {open ? "Hide" : "Expand"}
         </p>
       </button>
       {open ? (
         <ul className="divide-y divide-border/70 border-t border-border/70 bg-muted/20">
-          {markets.map((m) => (
+          {visible.map((m) => (
             <li key={m.id}>
               <SubMarketRow item={m} eventSlug={group.event_slug} alsoOn={alsoOn} />
             </li>
           ))}
+          {hiddenCount > 0 ? (
+            <li className="px-4 py-2.5 md:pl-10">
+              <button
+                type="button"
+                onClick={() => setShowAll(true)}
+                className="font-mono text-[11px] uppercase tracking-wide text-signal hover:underline"
+              >
+                Show all {markets.length} markets
+              </button>
+            </li>
+          ) : null}
         </ul>
       ) : null}
     </li>
