@@ -379,11 +379,15 @@ export async function createKashMarketRequest(input: {
     const blockers = (quote.blockers ?? []).map((b) => b.message || b.field);
     const feeBlock = (quote.blockers ?? []).find((b) => b.field === "fee");
     const coverBlock = (quote.blockers ?? []).find((b) => b.field === "cover");
+    const onStaging =
+      kashApiBase().includes("staging") ||
+      (kashApiKey() ?? "").startsWith("kash_test_");
     return {
       ok: false,
       error: feeBlock
-        ? feeBlock.message ||
-          "Kash create needs ~20 USDC in your Kash account balance. Fund it in the Kash app, then try again."
+        ? onStaging
+          : feeBlock.message ||
+            "Kash create needs ~20 USDC in your Kash account balance. Fund it in the Kash app, then try again."
         : coverBlock
           ? "Kash is still generating the cover image. Wait a minute and try Continue to Kash again, or upload a cover in the Kash app."
           : blockers[0] ??
