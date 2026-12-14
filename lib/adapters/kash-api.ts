@@ -386,6 +386,7 @@ export async function createKashMarketRequest(input: {
       ok: false,
       error: feeBlock
         ? onStaging
+          ? "Kash staging still needs ~20 test USDC on the account that owns this API key (your first create used a free sponsorship). Open https://staging.kash.bot/portfolio to check balance, or ask Kash/ZeroID to top up staging test USDC — public Solana faucets will not work."
           : feeBlock.message ||
             "Kash create needs ~20 USDC in your Kash account balance. Fund it in the Kash app, then try again."
         : coverBlock
