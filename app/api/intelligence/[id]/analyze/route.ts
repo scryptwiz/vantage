@@ -1,4 +1,5 @@
 import { searchGoogleNewsQueries } from "@/lib/adapters/google-news";
+import { getKashMarket, isKashMarketId } from "@/lib/adapters/kash";
 import { fetchPolymarketMarketByConditionId } from "@/lib/adapters/polymarket";
 import {
   fetchWikipediaByEntities,
@@ -12,6 +13,77 @@ import { scoreNewsImpacts } from "@/lib/impact-scorer";
 import { buildEvidence, commitVerdict } from "@/lib/ledger-records";
 import { resolveOutcomeLabels } from "@/lib/outcome-labels";
 import { scoreMarketVerdict } from "@/lib/verdict-scorer";
+
+type AnalyzeSubject = {
+  conditionId: string;
+  marketHeadline: string;
+  marketRules: string;
+  marketCategory: string | null;
+  eventTitle: string | null;
+  groupItemTitle: string | null;
+  eventSlug: string | null;
+  yesPrice: number | null;
+  noPrice: number | null;
+  yesLabel: string;
+  noLabel: string;
+  resolutionDate: string | null;
+};
+
+async function resolveAnalyzeSubject(
+  rawId: string,
+  eventSlug: string | null
+): Promise<AnalyzeSubject | null> {
+  const id = decodeURIComponent(rawId);
+
+  if (isKashMarketId(id)) {
+    const market = await getKashMarket(id);
+    if (!market) return null;
+    const outcomes = [...market.outcomes].sort((a, b) => a.index - b.index);
+    const yesLabel = outcomes[0]?.label || "Yes";
+    const noLabel = outcomes[1]?.label || "No";
+    const rules =
+      market.resolutionCriteria?.trim() ||
+      market.description?.trim() ||
+      market.title;
+    return {
+      conditionId: `kash:${market.id}`,
+      marketHeadline: market.title,
+      marketRules: rules,
+      marketCategory: market.category !== "all" ? market.category : null,
+      eventTitle: null,
+      groupItemTitle: null,
+      eventSlug: null,
+      yesPrice: market.yesPrice,
+      noPrice: market.noPrice,
+      yesLabel,
+      noLabel,
+      resolutionDate: market.endsAt,
+    };
+  }
+
+  const market = await fetchPolymarketMarketByConditionId(id, { eventSlug });
+  if (!market) return null;
+  const meta = market.market_meta;
+  const labels = resolveOutcomeLabels({
+    headline: market.headline,
+    eventTitle: meta?.event_title ?? null,
+    groupItemTitle: meta?.group_item_title ?? null,
+  });
+  return {
+    conditionId: meta?.contract_id ?? id,
+    marketHeadline: market.headline,
+    marketRules: market.body_text ?? market.summary,
+    marketCategory: market.sector?.[0] ?? null,
+    eventTitle: meta?.event_title ?? null,
+    groupItemTitle: meta?.group_item_title ?? null,
+    eventSlug: meta?.event_slug ?? eventSlug,
+    yesPrice: meta?.yes_price ?? null,
+    noPrice: meta?.no_price ?? null,
+    yesLabel: labels.yesLabel,
+    noLabel: labels.noLabel,
+    resolutionDate: meta?.resolution_date ?? null,
+  };
+}
 
 export const runtime = "nodejs";
 /** Vercel Pro/Fluid: keep under gateway; Hobby is ~10s and will still 504. */
@@ -79,40 +151,42 @@ export async function POST(
     const url = new URL(request.url);
     const eventSlug = url.searchParams.get("event");
 
-    const market = await fetchPolymarketMarketByConditionId(
-      decodeURIComponent(conditionId),
-      { eventSlug }
-    );
-    if (!market) {
+    const subject = await resolveAnalyzeSubject(conditionId, eventSlug);
+    if (!subject) {
       return Response.json(
-        { ok: false, error: "Market not found on Polymarket" },
+        { ok: false, error: "Market not found" },
         { status: 404 }
       );
     }
 
-    const meta = market.market_meta;
-    const marketHeadline = market.headline;
-    const marketRules = market.body_text ?? market.summary;
-    const marketCategory = market.sector?.[0] ?? null;
+    const {
+      marketHeadline,
+      marketRules,
+      marketCategory,
+      eventTitle,
+      groupItemTitle,
+      yesLabel,
+      noLabel,
+    } = subject;
     const asOf = new Date();
     const asOfDate = asOf.toISOString().slice(0, 10);
 
     const plan = await planMarketEvidence({
       marketHeadline,
-      eventTitle: meta?.event_title ?? null,
-      groupItemTitle: meta?.group_item_title ?? null,
+      eventTitle,
+      groupItemTitle,
       marketRules,
       category: marketCategory,
       asOfDate,
-      resolutionDate: meta?.resolution_date ?? null,
+      resolutionDate: subject.resolutionDate,
     });
 
     const rawQueries =
       plan.news_queries.length > 0
         ? plan.news_queries
-        : [
-            [meta?.event_title, marketHeadline].filter(Boolean).join(" "),
-          ].filter((q) => q.trim().length >= 3);
+        : [[eventTitle, marketHeadline].filter(Boolean).join(" ")].filter(
+            (q) => q.trim().length >= 3
+          );
     const queries = sanitizeNewsQueries(rawQueries, asOf);
 
     const cutoffMs = asOf.getTime() - plan.recency_days * 24 * 60 * 60 * 1000;
@@ -126,8 +200,8 @@ export async function POST(
           })
         : fetchWikipediaContext({
             headline: marketHeadline,
-            eventTitle: meta?.event_title ?? null,
-            groupItemTitle: meta?.group_item_title ?? null,
+            eventTitle,
+            groupItemTitle,
             description: marketRules,
           });
 
@@ -185,12 +259,6 @@ export async function POST(
       .sort((a, b) => b.similarity - a.similarity)
       .slice(0, MAX_CANDIDATES);
 
-    const outcomeLabels = resolveOutcomeLabels({
-      headline: marketHeadline,
-      eventTitle: meta?.event_title ?? null,
-      groupItemTitle: meta?.group_item_title ?? null,
-    });
-
     type ImpactRow = {
       direction: string;
       confidence: number;
@@ -206,8 +274,8 @@ export async function POST(
     const scored = await scoreNewsImpacts({
       marketHeadline,
       marketRules,
-      yesLabel: outcomeLabels.yesLabel,
-      noLabel: outcomeLabels.noLabel,
+      yesLabel,
+      noLabel,
       marketKind: plan.market_kind,
       asOfDate,
       news: candidates.map((news) => ({
@@ -239,8 +307,8 @@ export async function POST(
     const verdictResult = await scoreMarketVerdict({
       marketHeadline,
       marketRules,
-      yesPrice: meta?.yes_price ?? null,
-      noPrice: meta?.no_price ?? null,
+      yesPrice: subject.yesPrice,
+      noPrice: subject.noPrice,
       impacts: impacts.map((i) => ({
         direction: i.direction,
         confidence: i.confidence,
@@ -264,16 +332,16 @@ export async function POST(
       analysis: verdictResult.analysis,
     };
 
-    const yesPrice = meta?.yes_price ?? null;
+    const yesPrice = subject.yesPrice;
     const ledger = await commitVerdict({
-      conditionId: meta?.contract_id ?? decodeURIComponent(conditionId),
-      eventSlug: meta?.event_slug ?? eventSlug,
+      conditionId: subject.conditionId,
+      eventSlug: subject.eventSlug,
       headline: marketHeadline,
       stance: verdict.stance,
       confidence: verdict.confidence,
       yesPrice,
       evidence: buildEvidence({
-        conditionId: meta?.contract_id ?? decodeURIComponent(conditionId),
+        conditionId: subject.conditionId,
         headline: marketHeadline,
         asOf: asOf.toISOString(),
         yesPrice,

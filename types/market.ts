@@ -7,11 +7,11 @@ export type VenueId =
   | "kash"
   | "world";
 
-/** Venues shown in the terminal. Kash / World are listed but not yet integrated. */
+/** Venues shown in the terminal. World is listed but not yet integrated. */
 export type TerminalVenue = "polymarket" | "jupiter" | "predict" | "kash" | "world";
 
-/** Live integrated venues (Kash + World are proposed/planned only). */
-export type LiveTerminalVenue = Exclude<TerminalVenue, "kash" | "world">;
+/** Live integrated venues (World is planned only). */
+export type LiveTerminalVenue = Exclude<TerminalVenue, "world">;
 
 /** One market row from any venue, normalised for the Markets list and Radar. */
 export interface VenueMarket {

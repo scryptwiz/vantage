@@ -1,6 +1,11 @@
 import { PublicKey } from "@solana/web3.js";
 import { NextResponse } from "next/server";
 import { mapAnchorError } from "@pm-amm/sdk";
+import {
+  createKashMarketRequest,
+  kashConfigured,
+} from "@/lib/adapters/kash-api";
+import { kashMarketUrl, kashRequestUrl } from "@/lib/adapters/kash";
 import { parseMarketEndMs } from "@/lib/format-market-time";
 import { signingPmAmm } from "@/lib/pm-amm/client";
 import {
@@ -15,7 +20,7 @@ import { explorerTxUrl } from "@/lib/solana/connection";
 import { requireWalletProof } from "@/lib/solana/wallet-proof";
 
 export const runtime = "nodejs";
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 const VENUES = new Set<TargetVenue>([
   "unspecified",
@@ -29,7 +34,7 @@ const VENUES = new Set<TargetVenue>([
 /** Polymarket / Jupiter have no public create-market API. */
 const NO_CREATE_API = new Set<TargetVenue>(["polymarket", "jupiter"]);
 /** Planned venues — draft only until rails exist. */
-const STAGE_ONLY = new Set<TargetVenue>(["kash", "world", "unspecified"]);
+const STAGE_ONLY = new Set<TargetVenue>(["world", "unspecified"]);
 
 const MIN_DURATION_SECS = 301;
 const DEFAULT_DURATION_SECS = 7 * 24 * 3600;
@@ -142,7 +147,7 @@ export async function POST(request: Request) {
   }
 
   // Planned venues: save draft only.
-  if (STAGE_ONLY.has(targetVenue) || targetVenue !== "predict") {
+  if (STAGE_ONLY.has(targetVenue)) {
     const row = await createProposedMarket({
       question,
       resolutionNotes: body.resolutionNotes,
@@ -166,6 +171,94 @@ export async function POST(request: Request) {
       market: row,
       next: "Draft saved in My markets. Publish when this venue’s create rail is ready.",
     });
+  }
+
+  // Kash: conversation draft → quote → submit for review (markets:write).
+  if (targetVenue === "kash") {
+    if (!kashConfigured()) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "Kash create needs KASH_API_KEY with markets:write",
+        },
+        { status: 503 }
+      );
+    }
+
+    const created = await createKashMarketRequest({
+      question,
+      resolutionNotes: body.resolutionNotes,
+      endAt: body.endAt,
+      submit: true,
+    });
+    if (!created.ok) {
+      // Keep a local draft so the user does not lose the form.
+      await createProposedMarket({
+        question,
+        resolutionNotes: body.resolutionNotes,
+        sourceNewsId: body.sourceNewsId,
+        sourceHeadline: body.sourceHeadline,
+        sourceUrl: body.sourceUrl,
+        sourcePlatform: body.sourcePlatform,
+        targetVenue: "kash",
+        endAt: body.endAt,
+        status: "draft",
+        creatorWallet,
+      });
+      return NextResponse.json(
+        {
+          ok: false,
+          error: created.error,
+          blockers: created.blockers,
+          conversationId: created.conversationId,
+        },
+        { status: 502 }
+      );
+    }
+
+    // Live market UUID vs request id (prefix so My markets does not treat it as a case id).
+    const marketRef = created.marketId ?? `req:${created.requestId}`;
+    const status = created.marketId ? "launched" : "staged";
+    const row = await createProposedMarket({
+      question,
+      resolutionNotes: body.resolutionNotes,
+      sourceNewsId: body.sourceNewsId,
+      sourceHeadline: body.sourceHeadline,
+      sourceUrl: body.sourceUrl,
+      sourcePlatform: body.sourcePlatform,
+      targetVenue: "kash",
+      endAt: body.endAt,
+      status,
+      marketPda: marketRef,
+      creatorWallet,
+    });
+
+    return NextResponse.json({
+      ok: true,
+      market: row
+        ? { ...row, status, market_pda: marketRef }
+        : {
+            id: "0",
+            question,
+            market_pda: marketRef,
+            status,
+            target_venue: "kash",
+            creator_wallet: creatorWallet,
+          },
+      kashUrl: created.marketId
+        ? kashMarketUrl(created.marketId)
+        : kashRequestUrl(created.requestId),
+      requestId: created.requestId,
+      conversationId: created.conversationId,
+      next: created.message,
+    });
+  }
+
+  if (targetVenue !== "predict") {
+    return NextResponse.json(
+      { ok: false, error: "Unsupported target venue" },
+      { status: 400 }
+    );
   }
 
   // PREDICT: draft + live createMarket on pm-AMM.

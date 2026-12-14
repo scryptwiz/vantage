@@ -26,12 +26,7 @@ type VenueOption = {
 /** Polymarket + Jupiter omitted: no public create-market API. */
 const PUBLISH_VENUES: VenueOption[] = [
   { id: "predict", status: "live" },
-  {
-    id: "kash",
-    status: "proposed",
-    disabled: true,
-    disabledReason: "Create API not available yet",
-  },
+  { id: "kash", status: "live" },
   {
     id: "world",
     status: "planned",
@@ -83,9 +78,11 @@ export function CreateMarketClient({
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<{
     id: string;
+    venue: "predict" | "kash" | "world";
     next?: string;
     marketPda?: string | null;
     explorerUrl?: string;
+    kashUrl?: string | null;
   } | null>(null);
 
   const venueMeta = PUBLISH_VENUES.find((v) => v.id === venue)!;
@@ -128,6 +125,7 @@ export function CreateMarketClient({
         error?: string;
         next?: string;
         explorerUrl?: string;
+        kashUrl?: string | null;
         market?: { id: string; market_pda?: string | null };
       };
       if (!res.ok || !data.ok || !data.market) {
@@ -136,9 +134,11 @@ export function CreateMarketClient({
       }
       setSaved({
         id: data.market.id,
+        venue,
         next: data.next,
         marketPda: data.market.market_pda,
         explorerUrl: data.explorerUrl,
+        kashUrl: data.kashUrl,
       });
       router.refresh();
     } catch {
@@ -302,7 +302,13 @@ export function CreateMarketClient({
               {saved ? (
                 <div className="w-full space-y-2 border border-signal/40 bg-signal/10 px-3 py-3 text-center">
                   <p className="font-mono text-[11px] uppercase tracking-wide text-signal">
-                    {saved.marketPda ? "Live on PREDICT" : "Saved to My markets"}
+                    {saved.venue === "kash"
+                      ? saved.kashUrl
+                        ? "Live on Kash"
+                        : "Submitted to Kash"
+                      : saved.marketPda
+                        ? "Live on PREDICT"
+                        : "Saved to My markets"}
                   </p>
                   {saved.next ? (
                     <p className="text-xs text-muted-foreground">{saved.next}</p>
@@ -314,13 +320,31 @@ export function CreateMarketClient({
                     >
                       Open My markets →
                     </Link>
-                    {saved.marketPda ? (
+                    {saved.venue === "predict" && saved.marketPda ? (
                       <Link
                         href={`/intelligence/predict/${encodeURIComponent(saved.marketPda)}`}
                         className="border border-border px-3 py-2 font-mono text-[11px] uppercase tracking-wide text-muted-foreground hover:text-foreground"
                       >
                         Trade →
                       </Link>
+                    ) : null}
+                    {saved.venue === "kash" && saved.marketPda ? (
+                      <Link
+                        href={`/intelligence/kash/${encodeURIComponent(saved.marketPda)}`}
+                        className="border border-border px-3 py-2 font-mono text-[11px] uppercase tracking-wide text-muted-foreground hover:text-foreground"
+                      >
+                        Open case →
+                      </Link>
+                    ) : null}
+                    {saved.kashUrl ? (
+                      <a
+                        href={saved.kashUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="border border-border px-3 py-2 font-mono text-[11px] uppercase tracking-wide text-muted-foreground hover:text-foreground"
+                      >
+                        Kash ↗
+                      </a>
                     ) : null}
                     <button
                       type="button"
@@ -347,9 +371,11 @@ export function CreateMarketClient({
                   className="w-full bg-signal px-4 py-3 font-mono text-[12px] uppercase tracking-wide text-signal-foreground hover:opacity-90 disabled:opacity-50"
                 >
                   {busy
-                    ? venue === "predict"
-                      ? "Publishing…"
-                      : "Saving…"
+                    ? venue === "kash"
+                      ? "Submitting to Kash…"
+                      : venue === "predict"
+                        ? "Publishing…"
+                        : "Saving…"
                     : `Continue to ${venueLabel}`}
                 </button>
               )}
@@ -359,8 +385,8 @@ export function CreateMarketClient({
       </div>
 
       <p className="mt-3 font-mono text-[11px] text-muted-foreground">
-        PREDICT publishes on-chain now. Kash / World stay disabled until their
-        create rails ship — drafts can wait in My markets.
+        PREDICT publishes on Solana Devnet. Kash submits for review on mainnet
+        (seed fee from your Kash balance when approved). World is planned.
       </p>
     </div>
   );

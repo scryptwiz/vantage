@@ -33,7 +33,7 @@ Vantage brings these together through a unified interface that enables users to:
 - **Cross-venue execution:** Compare trading opportunities and access integrated execution venues.
 - **Verdict Ledger:** Establish AI accountability by committing verdicts on-chain before market resolution and evaluating their performance against actual outcomes.
 
-Vantage currently integrates Polymarket, Jupiter and Predict PM-AMM on Solana devnet, with Kashbot integration planned.
+Vantage currently integrates Polymarket, Jupiter, Predict PM-AMM (Solana devnet), and Kash (live market browse via public embed API; trade on app.kash.bot).
 
 Our vision is to build the intelligence infrastructure for prediction markets, enabling both experienced traders and newcomers to make better-informed decisions without navigating fragmented platforms and research tools.
 

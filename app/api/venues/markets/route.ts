@@ -7,9 +7,12 @@ export async function GET(request: Request) {
   try {
     const all = await loadVenueMarkets();
     const markets =
-      venue === "polymarket" || venue === "jupiter" || venue === "predict"
+      venue === "polymarket" ||
+      venue === "jupiter" ||
+      venue === "predict" ||
+      venue === "kash"
         ? all[venue]
-        : [...all.polymarket, ...all.jupiter, ...all.predict];
+        : [...all.polymarket, ...all.jupiter, ...all.predict, ...all.kash];
     return Response.json(
       { ok: true, markets },
       { headers: { "Cache-Control": "s-maxage=30, stale-while-revalidate=120" } }

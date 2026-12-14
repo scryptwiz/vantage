@@ -15,7 +15,7 @@ const CARDS: Array<{
   { venue: "polymarket", note: "Market venue · Polygon" },
   { venue: "jupiter", note: "Market venue · Solana" },
   { venue: "predict", note: "Live · Solana" },
-  { venue: "kash", note: "Proposed", proposed: true },
+  { venue: "kash", note: "Live · Solana" },
   { venue: "world", note: "Planned", planned: true },
 ];
 

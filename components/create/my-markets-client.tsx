@@ -13,7 +13,13 @@ import {
   clearWalletProof,
   getWalletProofHeaders,
 } from "@/lib/solana/wallet-proof-client";
-import { predictHref } from "@/lib/venues";
+import {
+  isKashMarketId,
+  kashMarketUrl,
+  kashRequestUrl,
+  parseKashRequestId,
+} from "@/lib/adapters/kash";
+import { kashHref, predictHref } from "@/lib/venues";
 import { cn } from "@/lib/utils";
 
 export function MyMarketsClient() {
@@ -174,7 +180,53 @@ function ProposedRow({ market }: { market: ProposedMarket }) {
           >
             {market.status}
           </span>
-          {market.market_pda ? (
+          {market.market_pda && market.target_venue === "kash" ? (
+            (() => {
+              const requestId = parseKashRequestId(market.market_pda);
+              if (requestId) {
+                return (
+                  <a
+                    href={kashRequestUrl(requestId)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-mono text-[11px] uppercase tracking-wide text-signal hover:underline"
+                  >
+                    Review on Kash ↗
+                  </a>
+                );
+              }
+              if (isKashMarketId(market.market_pda)) {
+                return (
+                  <div className="flex flex-col items-start gap-1 sm:items-end">
+                    <Link
+                      href={kashHref(market.market_pda)}
+                      className="font-mono text-[11px] uppercase tracking-wide text-signal hover:underline"
+                    >
+                      Open case →
+                    </Link>
+                    <a
+                      href={kashMarketUrl(market.market_pda)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-mono text-[11px] uppercase tracking-wide text-muted-foreground hover:text-signal"
+                    >
+                      Open on Kash ↗
+                    </a>
+                  </div>
+                );
+              }
+              return (
+                <a
+                  href={kashRequestUrl(market.market_pda)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-mono text-[11px] uppercase tracking-wide text-signal hover:underline"
+                >
+                  Review on Kash ↗
+                </a>
+              );
+            })()
+          ) : market.market_pda ? (
             <Link
               href={predictHref(market.market_pda)}
               className="font-mono text-[11px] uppercase tracking-wide text-signal hover:underline"

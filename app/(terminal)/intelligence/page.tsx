@@ -11,6 +11,7 @@ import {
   listJupiterMarkets,
   searchJupiterMarkets,
 } from "@/lib/adapters/jupiter";
+import { listKashMarkets, searchKashMarkets } from "@/lib/adapters/kash";
 import { getPmAmmMarkets } from "@/lib/adapters/pm-amm";
 import {
   MARKET_CATEGORIES,
@@ -19,6 +20,7 @@ import {
 import { loadMarketsPageLive } from "@/lib/markets-feed";
 import {
   jupiterToVenue,
+  kashToVenue,
   listMirroredMarkets,
   pmAmmToVenue,
   predictHref,
@@ -43,7 +45,9 @@ function parseCategory(raw: string | undefined): MarketCategory | "all" {
 }
 
 function parseVenue(raw: string | undefined): TerminalVenue {
-  return raw === "jupiter" || raw === "predict" ? raw : "polymarket";
+  return raw === "jupiter" || raw === "predict" || raw === "kash"
+    ? raw
+    : "polymarket";
 }
 
 /** Map Polymarket conditionIds to the other venues that list the same contract. */
@@ -188,6 +192,38 @@ async function JupiterSearchResults({ query }: { query: string }) {
   );
 }
 
+async function KashResults({ category }: { category: MarketCategory | "all" }) {
+  const kashCategory =
+    category === "sport"
+      ? "football"
+      : category === "economy"
+        ? "business"
+        : category === "all"
+          ? undefined
+          : category;
+  const markets = await listKashMarkets({
+    limit: 40,
+    category: kashCategory,
+  });
+  return (
+    <VenueMarketList
+      markets={markets.map(kashToVenue)}
+      empty="No Kash markets for this filter right now."
+    />
+  );
+}
+
+async function KashSearchResults({ query }: { query: string }) {
+  const q = query.trim();
+  const markets = await searchKashMarkets(q, 40);
+  return (
+    <VenueMarketList
+      markets={markets.map(kashToVenue)}
+      empty={`No Kash markets match “${q}”.`}
+    />
+  );
+}
+
 export default async function MarketsPage({
   searchParams,
 }: {
@@ -260,6 +296,10 @@ export default async function MarketsPage({
         <Suspense key={`jup-q-${q}`} fallback={<MarketsSkeleton />}>
           <JupiterSearchResults query={q} />
         </Suspense>
+      ) : searching && venue === "kash" ? (
+        <Suspense key={`kash-q-${q}`} fallback={<MarketsSkeleton />}>
+          <KashSearchResults query={q} />
+        </Suspense>
       ) : searching && venue === "predict" ? (
         <Suspense key={`pred-q-${q}`} fallback={<MarketsSkeleton />}>
           <PredictResults query={q} />
@@ -267,6 +307,10 @@ export default async function MarketsPage({
       ) : venue === "jupiter" ? (
         <Suspense key={`jup-${category}`} fallback={<MarketsSkeleton />}>
           <JupiterResults category={category} />
+        </Suspense>
+      ) : venue === "kash" ? (
+        <Suspense key={`kash-${category}`} fallback={<MarketsSkeleton />}>
+          <KashResults category={category} />
         </Suspense>
       ) : venue === "predict" ? (
         <Suspense fallback={<MarketsSkeleton />}>

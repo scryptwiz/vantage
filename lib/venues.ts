@@ -1,4 +1,5 @@
 import { listJupiterMarkets, type JupiterMarket } from "@/lib/adapters/jupiter";
+import { listKashMarkets, type KashMarket } from "@/lib/adapters/kash";
 import { listPmAmmMarkets } from "@/lib/adapters/pm-amm";
 import { sql } from "@/lib/db";
 import type { LiveMarketCase } from "@/lib/intel-live";
@@ -27,6 +28,10 @@ export function caseHref(conditionId: string, eventSlug?: string | null): string
 
 export function predictHref(pda: string): string {
   return `/intelligence/predict/${encodeURIComponent(pda)}`;
+}
+
+export function kashHref(id: string): string {
+  return `/intelligence/kash/${encodeURIComponent(id)}`;
 }
 
 export async function listMirroredMarkets(): Promise<MirroredMarketRow[]> {
@@ -141,6 +146,42 @@ export function pmAmmToVenue(
   };
 }
 
+export function kashToVenue(m: KashMarket): VenueMarket {
+  const binary = m.outcomeCount <= 2;
+  const yesLabel = m.outcomes[0]?.label;
+  const noLabel = m.outcomes[1]?.label;
+  const subtitle =
+    m.chain === "solana"
+      ? "Kash · Solana"
+      : m.chain === "evm"
+        ? "Kash · EVM"
+        : "Kash";
+  return {
+    venue: "kash",
+    id: m.id,
+    title: m.title,
+    subtitle:
+      !binary && yesLabel
+        ? `${subtitle} · ${m.outcomeCount} outcomes`
+        : yesLabel && noLabel
+          ? `${subtitle} · ${yesLabel} / ${noLabel}`
+          : subtitle,
+    category: m.category,
+    yesPrice: m.yesPrice,
+    noPrice: m.noPrice,
+    change1h: null,
+    volume24h: m.volumeUsd > 0 ? m.volumeUsd : null,
+    endsAt: m.endsAt,
+    href: kashHref(m.id),
+    externalUrl: m.url,
+    alsoOn: [],
+    conditionId: null,
+    eventId: m.id,
+    eventTitle: m.title,
+    legTitle: binary ? null : yesLabel ?? null,
+  };
+}
+
 /** conditionIds of Polymarket contracts that Jupiter also lists. */
 export async function jupiterConditionIds(): Promise<Set<string>> {
   const markets = await listJupiterMarkets({ limit: 40 });
@@ -155,12 +196,14 @@ export async function loadVenueMarkets(): Promise<{
   polymarket: VenueMarket[];
   jupiter: VenueMarket[];
   predict: VenueMarket[];
+  kash: VenueMarket[];
 }> {
-  const [poly, jup, amm, mirrors] = await Promise.all([
+  const [poly, jup, amm, mirrors, kash] = await Promise.all([
     loadMarketsPageLive({ offset: 0, limit: 20 }).catch(() => null),
     listJupiterMarkets({ limit: 30 }),
     listPmAmmMarkets(30),
     listMirroredMarkets(),
+    listKashMarkets({ limit: 40 }).catch(() => [] as Awaited<ReturnType<typeof listKashMarkets>>),
   ]);
   const jupIds = new Set(
     jup.map((m) => m.conditionId?.toLowerCase()).filter(Boolean) as string[]
@@ -179,5 +222,6 @@ export async function loadVenueMarkets(): Promise<{
     polymarket,
     jupiter: jup.map(jupiterToVenue),
     predict: amm.map((m) => pmAmmToVenue(m, mirrorByPda.get(m.pda))),
+    kash: kash.map(kashToVenue),
   };
 }

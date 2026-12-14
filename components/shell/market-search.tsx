@@ -9,7 +9,9 @@ import type { LiveTerminalVenue } from "@/types/market";
 const DEBOUNCE_MS = 450;
 
 function parseLiveVenue(raw: string | null): LiveTerminalVenue {
-  return raw === "jupiter" || raw === "predict" ? raw : "polymarket";
+  return raw === "jupiter" || raw === "predict" || raw === "kash"
+    ? raw
+    : "polymarket";
 }
 
 function intelligenceHref(opts: {

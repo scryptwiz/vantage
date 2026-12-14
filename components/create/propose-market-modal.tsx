@@ -201,7 +201,7 @@ export function ProposeMarketModal({
                     {VENUE_OPTIONS.map((v) => (
                       <option key={v} value={v}>
                         {TARGET_VENUE_LABELS[v]}
-                        {v === "kash" || v === "world" ? " (planned)" : ""}
+                        {v === "world" ? " (planned)" : v === "kash" ? " (stage)" : ""}
                       </option>
                     ))}
                   </select>
