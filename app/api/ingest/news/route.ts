@@ -6,11 +6,12 @@ import { upsertUnifiedEvents } from "@/lib/events-store";
 import { embedPendingNews } from "@/lib/news-embed";
 
 export const runtime = "nodejs";
-export const maxDuration = 120;
+/** RSS + optional X/Reddit + embed — needs headroom on Pro; Hobby still caps lower. */
+export const maxDuration = 300;
 
 /**
- * Combined news pipeline: RSS + X + Reddit (Monid) upsert, then embed pending rows.
- * Prefer this for cron: one call keeps the corpus searchable.
+ * Combined news pipeline: RSS + optional X + Reddit (Monid) upsert, then embed.
+ * X only runs when X_INGEST_ENABLED=true (recent-search credits are expensive).
  */
 export async function POST(request: Request) {
   const unauthorized = assertCronAuthorized(request);

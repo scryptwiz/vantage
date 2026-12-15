@@ -9,7 +9,7 @@ on:
 jobs:
   ingest:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - name: POST /api/ingest/news
         env:
@@ -23,7 +23,8 @@ jobs:
           fi
           # Strip trailing slash so paths stay clean
           BASE="${APP_URL%/}"
-          ENDPOINT="${BASE}/api/ingest/news?limit=24"
+          # limit=12 keeps embed work smaller so the job finishes under Vercel maxDuration.
+          ENDPOINT="${BASE}/api/ingest/news?limit=12"
           echo "Calling ${ENDPOINT}"
           # -L follows 301/302/307/308 (Vercel domain aliases often 307).
           # --post301/--post302 keep POST if an intermediate hop uses those codes.
@@ -32,7 +33,7 @@ jobs:
               -X POST "${ENDPOINT}" \
               -H "Authorization: Bearer ${CRON_SECRET}" \
               -H "Accept: application/json" \
-              --max-time 120 \
+              --max-time 280 \
               -o /tmp/ingest-response.json \
               -w "%{http_code}"
           )"

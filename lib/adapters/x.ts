@@ -37,6 +37,19 @@ export const ALLOWED_X_SEARCHES = [
 const PER_QUERY_LIMIT = 10;
 const QUERY_CONCURRENCY = 2;
 
+/** Recent-search is expensive on paid X tiers — off unless explicitly enabled. */
+export function xIngestEnabled(): boolean {
+  const flag = process.env.X_INGEST_ENABLED?.trim().toLowerCase();
+  if (flag === "0" || flag === "false" || flag === "off" || flag === "no") {
+    return false;
+  }
+  if (flag === "1" || flag === "true" || flag === "on" || flag === "yes") {
+    return true;
+  }
+  // Default off to avoid burning X credits on hourly cron.
+  return false;
+}
+
 export type XFeedResult = {
   platform: string;
   ok: boolean;
@@ -194,12 +207,26 @@ async function fetchOneSearch(
 
 /**
  * Recent public posts via X API v2 (Bearer token).
- * Skips entirely when X_BEARER_TOKEN is unset (fail soft).
+ * Skips when X_INGEST_ENABLED is off (default) or X_BEARER_TOKEN is unset.
  */
 export async function fetchAllowlistedX(): Promise<{
   events: UnifiedEvent[];
   feeds: XFeedResult[];
 }> {
+  if (!xIngestEnabled()) {
+    return {
+      events: [],
+      feeds: [
+        {
+          platform: "x",
+          ok: false,
+          count: 0,
+          error: "X_INGEST_ENABLED off (set true to spend X recent-search credits)",
+        },
+      ],
+    };
+  }
+
   const token = bearerToken();
   if (!token) {
     return {
